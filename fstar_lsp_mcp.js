@@ -2,8 +2,10 @@ const fs = require("fs");
 const path = require("path");
 const { spawn } = require("child_process");
 const { pathToFileURL } = require("url");
+const { Server } = require("@modelcontextprotocol/sdk/server/index.js");
+const { StdioServerTransport } = require("@modelcontextprotocol/sdk/server/stdio.js");
+const { CallToolRequestSchema, ListToolsRequestSchema } = require("@modelcontextprotocol/sdk/types.js");
 
-const DEFAULT_PROTOCOL_VERSION = "2024-11-05";
 const JSONRPC_VERSION = "2.0";
 const VERIFY_SETTLE_MS = Number(process.env.FSTAR_LSP_VERIFY_SETTLE_MS || 150);
 
@@ -591,8 +593,6 @@ class FstarLspClient {
 class FstarMcpServer {
   constructor() {
     this.lsp = new FstarLspClient();
-    this.protocolVersion = DEFAULT_PROTOCOL_VERSION;
-    this.transportMode = "content-length";
     this.tools = [
       {
         name: "fstar_check_file",
@@ -667,29 +667,41 @@ class FstarMcpServer {
         }
       }
     ];
+    this.server = new Server(
+      { name: "fstar-lsp-mcp", version: "0.1.0" },
+      { capabilities: { tools: {} } }
+    );
+    this.transport = null;
 
-    readJsonRpcFromStdio(process.stdin, (msg, mode) => this.onMcpMessage(msg, mode), {
-      allowNdjson: true
+    this.server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: this.tools }));
+    this.server.setRequestHandler(CallToolRequestSchema, async (request) => {
+      const name = request.params?.name;
+      const args = request.params?.arguments || {};
+      try {
+        const result = await this.callTool(name, args);
+        return {
+          content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+          isError: false
+        };
+      } catch (err) {
+        return {
+          content: [{ type: "text", text: String(err?.message || err) }],
+          isError: true
+        };
+      }
     });
   }
 
-  send(message) {
-    writeJsonRpcToStdio(process.stdout, message, this.transportMode);
-  }
-
-  sendResult(id, result) {
-    this.send({ jsonrpc: JSONRPC_VERSION, id, result });
-  }
-
-  sendError(id, code, message, data) {
-    this.send({
-      jsonrpc: JSONRPC_VERSION,
-      id,
-      error: { code, message, ...(data === undefined ? {} : { data }) }
-    });
+  async start() {
+    if (this.transport) return;
+    this.transport = new StdioServerTransport();
+    await this.server.connect(this.transport);
   }
 
   async callTool(name, args) {
+    if (!name || typeof name !== "string") {
+      throw new Error("Invalid params: expected tool name");
+    }
     switch (name) {
       case "fstar_check_file":
         return this.lsp.verifyFile(args.file_path, args.timeout_ms ?? 30000);
@@ -710,76 +722,11 @@ class FstarMcpServer {
         throw new Error(`Unknown tool: ${name}`);
     }
   }
-
-  async onMcpMessage(msg, mode) {
-    if (!msg || typeof msg !== "object") return;
-    if (mode === "content-length" || mode === "ndjson") {
-      this.transportMode = mode;
-    }
-    const hasId = Object.prototype.hasOwnProperty.call(msg, "id");
-    const id = msg.id;
-    const method = msg.method;
-
-    if (method === "initialize" && hasId) {
-      const requested = msg.params?.protocolVersion;
-      this.protocolVersion = typeof requested === "string" ? requested : DEFAULT_PROTOCOL_VERSION;
-      this.sendResult(id, {
-        protocolVersion: this.protocolVersion,
-        capabilities: { tools: {} },
-        serverInfo: { name: "fstar-lsp-mcp", version: "0.1.0" }
-      });
-      return;
-    }
-
-    if (method === "notifications/initialized") {
-      return;
-    }
-
-    if (method === "tools/list" && hasId) {
-      this.sendResult(id, { tools: this.tools });
-      return;
-    }
-
-    if (method === "tools/call" && hasId) {
-      const name = msg.params?.name;
-      const args = msg.params?.arguments || {};
-      if (!name || typeof name !== "string") {
-        this.sendError(id, -32602, "Invalid params: expected tool name");
-        return;
-      }
-      try {
-        const result = await this.callTool(name, args);
-        this.sendResult(id, {
-          content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
-          isError: false
-        });
-      } catch (err) {
-        this.sendResult(id, {
-          content: [{ type: "text", text: String(err?.message || err) }],
-          isError: true
-        });
-      }
-      return;
-    }
-
-    if (method === "ping" && hasId) {
-      this.sendResult(id, {});
-      return;
-    }
-
-    if (hasId) {
-      this.sendError(id, -32601, `Method not found: ${method}`);
-    }
-  }
 }
 
-function main() {
-  try {
-    new FstarMcpServer();
-  } catch (err) {
-    console.error("Failed to start fstar-lsp-mcp:", String(err));
-    process.exit(1);
-  }
+async function main() {
+  const server = new FstarMcpServer();
+  await server.start();
 }
 
 module.exports = {
@@ -796,5 +743,8 @@ module.exports = {
 };
 
 if (require.main === module) {
-  main();
+  main().catch((err) => {
+    console.error("Failed to start fstar-lsp-mcp:", String(err));
+    process.exit(1);
+  });
 }
