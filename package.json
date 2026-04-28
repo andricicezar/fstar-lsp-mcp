@@ -15,7 +15,8 @@
     "test": "node --test test/fstar_lsp_mcp.test.js",
     "build:fstar-lsp": "node scripts/sync-fstar-lsp.js",
     "verify:fstar-lsp": "node scripts/sync-fstar-lsp.js --verify",
-    "update:fstar-lsp": "node scripts/sync-fstar-lsp.js --update-ref"
+    "update:fstar-lsp": "node scripts/sync-fstar-lsp.js --update-ref",
+    "install:fstar-lsp-mcp": "node scripts/install-fstar-lsp-mcp.js"
   },
   "keywords": [],
   "author": "",

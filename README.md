@@ -1,0 +1,64 @@
+# fstar-lsp-mcp
+
+MCP server that exposes F* language-server checks as tools for GitHub Copilot CLI.
+
+It provides:
+
+- `fstar_check_file`
+- `fstar_check_definition`
+- `fstar_diagnostics`
+- `fstar_hover`
+- `fstar_definition`
+
+## Requirements
+
+- Node.js 18+
+- `fstar.exe` available in `PATH`
+
+## Install
+
+From this repository:
+
+```bash
+npm install
+npm run install:fstar-lsp-mcp
+```
+
+The installer script does two things:
+
+1. Extends `~/.copilot/mcp-config.json` with an MCP server named `fstar-lsp`
+2. Copies `*.instructions.md` files from `./instructions/` to `~/.copilot/instructions`
+
+After installing, restart Copilot CLI (`/restart`) so config and instructions are reloaded.
+
+## Usage in Copilot CLI
+
+Once installed, the server is available as `fstar-lsp`.
+
+Typical flow:
+
+1. Run `fstar_check_file` on a target `.fst`/`.fsti` file.
+2. If needed, run `fstar_check_definition` on a specific definition.
+3. Use `fstar_diagnostics`, `fstar_hover`, and `fstar_definition` for debugging.
+
+## Run server manually
+
+```bash
+node main.js
+```
+
+## Maintenance scripts
+
+- `npm test` — run unit tests
+- `npm run build:fstar-lsp` — rebuild bundled language server from pinned upstream source
+- `npm run verify:fstar-lsp` — verify committed bundle matches pinned upstream source
+- `npm run update:fstar-lsp -- --ref <git-ref>` — update pinned upstream ref
+- `npm run install:fstar-lsp-mcp` — install/refresh Copilot MCP config and instruction files
+
+## Project layout
+
+- `main.js` — MCP server entrypoint
+- `tools.js` — tool registry/specs
+- `lib/lsp-client.js` — F* LSP client and verification logic
+- `scripts/install-fstar-lsp-mcp.js` — installer
+- `scripts/sync-fstar-lsp.js` — upstream bundle sync/verify
