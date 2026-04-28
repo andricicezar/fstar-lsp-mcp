@@ -782,4 +782,19 @@ function main() {
   }
 }
 
-main();
+module.exports = {
+  FstarLspClient,
+  FstarMcpServer,
+  __test: {
+    comparePosition,
+    rangeContainsPosition,
+    rangesOverlap,
+    filterDiagnosticsByRange,
+    statusKindsForRange,
+    fallbackTopLevelDefinitionRange
+  }
+};
+
+if (require.main === module) {
+  main();
+}
