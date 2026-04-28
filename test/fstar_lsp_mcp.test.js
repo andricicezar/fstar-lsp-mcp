@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { FstarLspClient, FstarMcpServer } = require("../fstar_lsp_mcp.js");
+const { FstarLspClient, FstarMcpServer } = require("../main.js");
 
 function range(startLine, startCharacter, endLine, endCharacter) {
   return {

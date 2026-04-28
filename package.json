@@ -2,7 +2,7 @@
   "name": "lsp",
   "version": "1.0.0",
   "description": "",
-  "main": "fstar_lsp_mcp.js",
+  "main": "main.js",
   "config": {
     "fstarVscodeAssistantRepo": "https://github.com/FStarLang/fstar-vscode-assistant.git",
     "fstarVscodeAssistantRef": "72d117e1b6dd836fee4c900cc294307d41747125",

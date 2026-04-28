@@ -5,7 +5,7 @@ const { StdioServerTransport } = require("@modelcontextprotocol/sdk/server/stdio
 const { CallToolRequestSchema, ListToolsRequestSchema } = require("@modelcontextprotocol/sdk/types.js");
 
 const { FstarLspClient } = require("./lib/lsp-client.js");
-const { createFstarToolRegistry } = require("./mcp-tools.js");
+const { createFstarToolRegistry } = require("./tools.js");
 const {
   comparePosition,
   rangeContainsPosition,
