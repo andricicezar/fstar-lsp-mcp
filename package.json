@@ -3,11 +3,19 @@
   "version": "1.0.0",
   "description": "",
   "main": "fstar_lsp_mcp.js",
+  "config": {
+    "fstarVscodeAssistantRepo": "https://github.com/FStarLang/fstar-vscode-assistant.git",
+    "fstarVscodeAssistantRef": "72d117e1b6dd836fee4c900cc294307d41747125",
+    "fstarLspOutputFile": "fstar-language-server-0.24.0.js"
+  },
   "directories": {
     "test": "test"
   },
   "scripts": {
-    "test": "node --test test/fstar_lsp_mcp.test.js"
+    "test": "node --test test/fstar_lsp_mcp.test.js",
+    "build:fstar-lsp": "node scripts/sync-fstar-lsp.js",
+    "verify:fstar-lsp": "node scripts/sync-fstar-lsp.js --verify",
+    "update:fstar-lsp": "node scripts/sync-fstar-lsp.js --update-ref"
   },
   "keywords": [],
   "author": "",
