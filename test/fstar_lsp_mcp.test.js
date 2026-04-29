@@ -1,5 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
 
@@ -91,6 +93,43 @@ test("verifyFile runs make verify from workspace root", async () => {
 
   assert.equal(out, "verified\nwarning\n");
   assert.deepEqual(calls, [["Module.fst", 1234]]);
+});
+
+test("syncDocument compareWithCache reloads when dependency changes", async () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "fstar-lsp-cache-"));
+  const modulePath = path.join(tempRoot, "A.fst");
+  const dependencyPath = path.join(tempRoot, "B.fst");
+  try {
+    fs.writeFileSync(modulePath, "module A\nopen B\nlet x = 0\n", "utf8");
+    fs.writeFileSync(dependencyPath, "module B\nlet y = 0\n", "utf8");
+
+    const client = Object.create(FstarLspClient.prototype);
+    client.workspaceRoot = tempRoot;
+    client.docs = new Map();
+    client.fileTextCache = new Map();
+    client.fileDependencyCache = new Map();
+    const notifications = [];
+    client.notify = (method) => notifications.push(method);
+
+    const first = client.syncDocument(modulePath, { compareWithCache: true });
+    assert.equal(first.cache.lspUpdated, true);
+    notifications.length = 0;
+
+    const second = client.syncDocument(modulePath, { compareWithCache: true });
+    assert.equal(second.cache.textChanged, false);
+    assert.equal(second.cache.dependenciesChanged, false);
+    assert.equal(second.cache.lspUpdated, false);
+
+    fs.writeFileSync(dependencyPath, "module B\nlet y = 1\n", "utf8");
+
+    const third = client.syncDocument(modulePath, { compareWithCache: true });
+    assert.equal(third.cache.textChanged, false);
+    assert.equal(third.cache.dependenciesChanged, true);
+    assert.equal(third.cache.lspUpdated, true);
+    assert.equal(notifications.includes("textDocument/didChange"), true);
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
 });
 
 test("verifyDefinition delegates to verifyRange scoped to resolved definition", async () => {

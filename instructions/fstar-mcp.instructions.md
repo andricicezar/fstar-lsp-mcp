@@ -11,22 +11,9 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 - `fstar_diagnostics`
 - `fstar_get_symbol_info`
 
-## Default workflow
-
-1. Run `fstar_verify_file` first on the target file.
-2. Use `fstar_outline_file` to retrieve the outline from the LSP API.
-3. If errors exist, use `fstar_diagnostics` to collect full diagnostics.
-4. For focused proof iteration, use `fstar_verify_definition` with a line inside the target definition.
-5. For focused line-window checks, use `fstar_verify_range` with `start_line` and `end_line`.
-6. Use `fstar_get_symbol_info` to inspect a symbol inside a named definition.
-7. After edits, rerun `fstar_verify_file`, `fstar_verify_definition`, or `fstar_verify_range` as appropriate.
-
 ## Definition-scoped verification (`fstar_verify_definition`)
 
-Use this tool to verify one top-level definition without verifying later definitions in the file.
-
 - Inputs: `file_path`, `line`, optional `character`, optional `timeout_ms`
-- Line/character are 1-based.
 - Behavior: first lax-checks up to the start of the containing definition, then strictly verifies through the end of that definition.
 - Typical use: `Use MCP server fstar-lsp and run fstar_verify_definition on /absolute/path/Module.fst at line N character C.`
 
@@ -61,9 +48,3 @@ Use this tool when you know the definition and symbol names but not exact line/c
 - Treat line/character inputs as 1-based for MCP verify_definition tools, and line inputs as 1-based for `fstar_verify_range`.
 - Report diagnostics with file, line, character, and full message.
 - If verification times out, report timeout explicitly and continue with available diagnostics.
-
-## F* proof-debug heuristics
-
-- For postcondition failures, add local assertions and call helper lemmas explicitly.
-- For unresolved identifiers, check imports and definition order.
-- For heavy/slow obligations, split lemmas and narrow proof goals.
