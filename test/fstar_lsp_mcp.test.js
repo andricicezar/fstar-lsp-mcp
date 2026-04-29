@@ -73,6 +73,19 @@ async function runSymbolInfoToolOnFixture(
   }
 }
 
+async function runDefinitionBodyToolOnFixture(line, timeoutMs = 90000) {
+  const server = new FstarMcpServer();
+  try {
+    return await server.callTool("fstar_get_definition_body", {
+      file_path: VERIFY_RANGE_FIXTURE_PATH,
+      line,
+      timeout_ms: timeoutMs
+    });
+  } finally {
+    await stopLspClient(server.lsp);
+  }
+}
+
 test("verifyFile reports full diagnostics and final position", async () => {
   const client = Object.create(FstarLspClient.prototype);
   const state = {
@@ -291,6 +304,78 @@ test("listDefinitions falls back to text parsing when symbols are unavailable", 
   );
 });
 
+test("getDefinitionBody resolves definition by line and returns body", async () => {
+  const client = Object.create(FstarLspClient.prototype);
+  client.ensureInitialized = async () => {};
+  client.syncScopedVerificationDocument = async () => ({
+    absPath: "/tmp/Module.fst",
+    uri: "file:///tmp/Module.fst",
+    text: "module Module\nlet foo x =\n  x + 1\nlet bar = 0\n"
+  });
+  const seen = {};
+  client.resolveDefinitionAtPosition = async (_uri, _text, line, character) => {
+    seen.resolveByLine = [line, character];
+    return {
+      name: "let foo x =",
+      kind: null,
+      source: "fallback",
+      range: range(1, 0, 2, 7)
+    };
+  };
+
+  const out = await client.getDefinitionBody("/tmp/Module.fst", 2, null, null, 1, 5000);
+
+  assert.deepEqual(seen.resolveByLine, [1, 0]);
+  assert.equal(out.file, "/tmp/Module.fst");
+  assert.equal(out.definition.name, "foo");
+  assert.equal(out.definition.startLine, 2);
+  assert.equal(out.definition.endLine, 3);
+  assert.equal(out.body, "let foo x =\n  x + 1");
+});
+
+test("getDefinitionBody resolves definition by name and returns body", async () => {
+  const client = Object.create(FstarLspClient.prototype);
+  client.ensureInitialized = async () => {};
+  client.syncScopedVerificationDocument = async () => ({
+    absPath: "/tmp/Module.fst",
+    uri: "file:///tmp/Module.fst",
+    text: "module Module\nlet alpha = 0\nlet beta x =\n  x + alpha\n"
+  });
+  const seen = {};
+  client.resolveDefinitionByName = async (_uri, _text, definitionName, definitionStartLine) => {
+    seen.resolveByName = [definitionName, definitionStartLine];
+    return {
+      name: "let beta x =",
+      kind: null,
+      source: "documentSymbol",
+      range: range(2, 0, 3, 11)
+    };
+  };
+
+  const out = await client.getDefinitionBody("/tmp/Module.fst", null, "beta", 3, 1, 5000);
+
+  assert.deepEqual(seen.resolveByName, ["beta", 3]);
+  assert.equal(out.definition.name, "beta");
+  assert.equal(out.definition.startLine, 3);
+  assert.equal(out.definition.endLine, 4);
+  assert.equal(out.body, "let beta x =\n  x + alpha");
+});
+
+test("getDefinitionBody requires line or definition_name", async () => {
+  const client = Object.create(FstarLspClient.prototype);
+  client.ensureInitialized = async () => {};
+  client.syncScopedVerificationDocument = async () => ({
+    absPath: "/tmp/Module.fst",
+    uri: "file:///tmp/Module.fst",
+    text: "module Module\nlet x = 1\n"
+  });
+
+  await assert.rejects(
+    () => client.getDefinitionBody("/tmp/Module.fst", null, null, null, 1, 5000),
+    /provide either line or definition_name/
+  );
+});
+
 test("getSymbolInfo finds symbol in named definition and returns hover plus declaration location", async () => {
   const client = Object.create(FstarLspClient.prototype);
   client.ensureInitialized = async () => {};
@@ -399,12 +484,25 @@ test("getSymbolInfo probes inside qualified symbol to retrieve hover", async () 
 });
 
 test(
+  "fstar_get_definition_body returns concise definition name for fixture line 4",
+  { skip: !HAS_FSTAR_EXE, timeout: 180000 },
+  async () => {
+    const out = await runDefinitionBodyToolOnFixture(4);
+    assert.equal(out.file, VERIFY_RANGE_FIXTURE_PATH);
+    assert.equal(out.definition.name, "y");
+    assert.equal(out.definition.startLine, 4);
+    assert.match(out.body, /^let y = assert/);
+  }
+);
+
+test(
   "fstar_get_symbol_info returns hover/type for Set.equal in definition y",
   { skip: !HAS_FSTAR_EXE, timeout: 180000 },
   async () => {
     const out = await runSymbolInfoToolOnFixture("y", "Set.equal", 4);
     assert.equal(out.file, VERIFY_RANGE_FIXTURE_PATH);
     assert.equal(out.symbol, "Set.equal");
+    assert.equal(out.definition.name, "y");
     assert.equal(out.definition.startLine, 4);
     assert.equal(out.line, 4);
     assert.ok(out.character >= 17);
@@ -522,7 +620,9 @@ test(
   }
 );
 
-test("callTool routes file, definition, list_definitions, symbol_info and fstar_verify_range tools", async () => {
+test(
+  "callTool routes file, definition, list_definitions, definition_body, symbol_info and fstar_verify_range tools",
+  async () => {
   const server = Object.create(FstarMcpServer.prototype);
   const seen = {};
   server.lsp = {
@@ -537,6 +637,10 @@ test("callTool routes file, definition, list_definitions, symbol_info and fstar_
     async listDefinitions(filePath, timeoutMs) {
       seen.listDefinitions = [filePath, timeoutMs];
       return { ok: "list_definitions" };
+    },
+    async getDefinitionBody(filePath, line, definitionName, definitionStartLine, character, timeoutMs) {
+      seen.definitionBody = [filePath, line, definitionName, definitionStartLine, character, timeoutMs];
+      return { ok: "definition_body" };
     },
     async verifyRange(filePath, startLine, endLine, timeoutMs) {
       seen.range = [filePath, startLine, endLine, timeoutMs];
@@ -570,6 +674,12 @@ test("callTool routes file, definition, list_definitions, symbol_info and fstar_
     file_path: "Defs.fst",
     timeout_ms: 654
   });
+  const definitionBodyOut = await server.callTool("fstar_get_definition_body", {
+    file_path: "Body.fst",
+    line: 11,
+    character: 2,
+    timeout_ms: 765
+  });
   const rangeOut = await server.callTool("fstar_verify_range", {
     file_path: "C.fst",
     start_line: 2,
@@ -587,11 +697,14 @@ test("callTool routes file, definition, list_definitions, symbol_info and fstar_
   assert.deepEqual(seen.file, ["A.fst", 123]);
   assert.deepEqual(seen.definition, ["B.fst", 7, 1, 456]);
   assert.deepEqual(seen.listDefinitions, ["Defs.fst", 654]);
+  assert.deepEqual(seen.definitionBody, ["Body.fst", 11, null, null, 2, 765]);
   assert.deepEqual(seen.range, ["C.fst", 2, 9, 789]);
   assert.deepEqual(seen.symbolInfo, ["D.fst", "let foo", "bar", 10, 987]);
   assert.deepEqual(fileOut, { ok: "file" });
   assert.deepEqual(defOut, { ok: "definition" });
   assert.deepEqual(listOut, { ok: "list_definitions" });
+  assert.deepEqual(definitionBodyOut, { ok: "definition_body" });
   assert.deepEqual(rangeOut, { ok: "range" });
   assert.deepEqual(symbolInfoOut, { ok: "symbol_info" });
-});
+}
+);

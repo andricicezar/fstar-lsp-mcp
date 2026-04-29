@@ -7,6 +7,7 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 - `fstar_check_file`
 - `fstar_check_definition`
 - `fstar_list_definitions`
+- `fstar_get_definition_body`
 - `fstar_verify_range`
 - `fstar_diagnostics`
 - `fstar_hover`
@@ -17,12 +18,13 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 
 1. Run `fstar_check_file` first on the target file.
 2. Use `fstar_list_definitions` to discover definitions and their line ranges.
-3. If errors exist, use `fstar_diagnostics` to collect full diagnostics.
-4. For focused proof iteration, use `fstar_check_definition` with a line inside the target definition.
-5. For focused line-window checks, use `fstar_verify_range` with `start_line` and `end_line`.
-6. Use `fstar_get_symbol_info` to inspect a symbol inside a named definition.
-7. Use `fstar_hover` and `fstar_definition` for direct position-based inspection.
-8. After edits, rerun `fstar_check_file`, `fstar_check_definition`, or `fstar_verify_range` as appropriate.
+3. Use `fstar_get_definition_body` when you need the exact body text for a definition.
+4. If errors exist, use `fstar_diagnostics` to collect full diagnostics.
+5. For focused proof iteration, use `fstar_check_definition` with a line inside the target definition.
+6. For focused line-window checks, use `fstar_verify_range` with `start_line` and `end_line`.
+7. Use `fstar_get_symbol_info` to inspect a symbol inside a named definition.
+8. Use `fstar_hover` and `fstar_definition` for direct position-based inspection.
+9. After edits, rerun `fstar_check_file`, `fstar_check_definition`, or `fstar_verify_range` as appropriate.
 
 ## Definition-scoped verification (`fstar_check_definition`)
 
@@ -49,6 +51,14 @@ Use this tool to list top-level definitions in a file.
 - Inputs: `file_path`, optional `timeout_ms`
 - Output: definition `name` with `startLine` and `endLine` (and start/end characters).
 - Typical use: `Use MCP server fstar-lsp and run fstar_list_definitions on /absolute/path/Module.fst.`
+
+## Get definition body (`fstar_get_definition_body`)
+
+Use this tool to retrieve the exact text body and range of a definition.
+
+- Inputs: `file_path`, and either (`line`, optional `character`) or (`definition_name`, optional `definition_start_line`), plus optional `timeout_ms`
+- Output: resolved definition metadata plus `body` text.
+- Typical use: `Use MCP server fstar-lsp and run fstar_get_definition_body on /absolute/path/Module.fst with line N.`
 
 ## Symbol info inside a definition (`fstar_get_symbol_info`)
 
