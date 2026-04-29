@@ -6,6 +6,7 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 
 - `fstar_check_file`
 - `fstar_check_definition`
+- `fstar_list_definitions`
 - `verify_range`
 - `fstar_diagnostics`
 - `fstar_hover`
@@ -14,11 +15,12 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 ## Default workflow
 
 1. Run `fstar_check_file` first on the target file.
-2. If errors exist, use `fstar_diagnostics` to collect full diagnostics.
-3. For focused proof iteration, use `fstar_check_definition` with a line inside the target definition.
-4. For focused line-window checks, use `verify_range` with `start_line` and `end_line`.
-5. Use `fstar_hover` and `fstar_definition` to inspect symbols near failing locations.
-6. After edits, rerun `fstar_check_file`, `fstar_check_definition`, or `verify_range` as appropriate.
+2. Use `fstar_list_definitions` to discover definitions and their line ranges.
+3. If errors exist, use `fstar_diagnostics` to collect full diagnostics.
+4. For focused proof iteration, use `fstar_check_definition` with a line inside the target definition.
+5. For focused line-window checks, use `verify_range` with `start_line` and `end_line`.
+6. Use `fstar_hover` and `fstar_definition` to inspect symbols near failing locations.
+7. After edits, rerun `fstar_check_file`, `fstar_check_definition`, or `verify_range` as appropriate.
 
 ## Definition-scoped verification (`fstar_check_definition`)
 
@@ -37,6 +39,14 @@ Use this tool to verify a specific inclusive line range without verifying the fu
 - Lines are 1-based and inclusive.
 - Behavior: first lax-checks to `start_line`, then strictly verifies through `end_line`.
 - Typical use: `Use MCP server fstar-lsp and run verify_range on /absolute/path/Module.fst from start_line N to end_line M.`
+
+## List definitions (`fstar_list_definitions`)
+
+Use this tool to list top-level definitions in a file.
+
+- Inputs: `file_path`, optional `timeout_ms`
+- Output: definition `name` with `startLine` and `endLine` (and start/end characters).
+- Typical use: `Use MCP server fstar-lsp and run fstar_list_definitions on /absolute/path/Module.fst.`
 
 ## Conventions
 

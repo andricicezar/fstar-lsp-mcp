@@ -39,6 +39,19 @@ const TOOL_SPECS = [
       lsp.verifyDefinition(args.file_path, args.line, args.character ?? 1, args.timeout_ms ?? 30000)
   },
   {
+    name: "fstar_list_definitions",
+    description: "List top-level definitions with their line ranges.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        file_path: { type: "string", description: "Absolute or relative path to an F* file." },
+        timeout_ms: { type: "integer", minimum: 1000, description: "Optional timeout for symbol query." }
+      },
+      required: ["file_path"]
+    },
+    execute: (lsp, args) => lsp.listDefinitions(args.file_path, args.timeout_ms ?? 30000)
+  },
+  {
     name: "verify_range",
     description: "Verify a line range: lax to start_line, then verify through end_line.",
     inputSchema: {

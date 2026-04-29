@@ -208,6 +208,68 @@ test("verifyDefinition marks timedOut when strict phase times out", async () => 
   assert.equal(out.timedOut, true);
 });
 
+test("listDefinitions returns top-level definitions from document symbols", async () => {
+  const client = Object.create(FstarLspClient.prototype);
+  client.ensureInitialized = async () => {};
+  client.syncScopedVerificationDocument = async () => ({
+    absPath: "/tmp/Module.fst",
+    uri: "file:///tmp/Module.fst",
+    text: "module Module\nlet a = 1\nlet b = 2"
+  });
+  client.request = async (method) => {
+    assert.equal(method, "textDocument/documentSymbol");
+    return [
+      {
+        name: "Module",
+        range: range(0, 0, 3, 0),
+        children: [
+          { name: "let a", range: range(1, 0, 1, 9) },
+          { name: "let b", range: range(2, 0, 2, 9) }
+        ]
+      }
+    ];
+  };
+  client.extractDefinitionsFromDocumentSymbols = FstarLspClient.prototype.extractDefinitionsFromDocumentSymbols;
+  client.extractDefinitionsFromText = FstarLspClient.prototype.extractDefinitionsFromText;
+
+  const out = await client.listDefinitions("/tmp/Module.fst", 5000);
+
+  assert.equal(out.file, "/tmp/Module.fst");
+  assert.deepEqual(
+    out.definitions.map((d) => ({ name: d.name, startLine: d.startLine, endLine: d.endLine, resolver: d.resolver })),
+    [
+      { name: "let a", startLine: 2, endLine: 2, resolver: "documentSymbol" },
+      { name: "let b", startLine: 3, endLine: 3, resolver: "documentSymbol" }
+    ]
+  );
+});
+
+test("listDefinitions falls back to text parsing when symbols are unavailable", async () => {
+  const client = Object.create(FstarLspClient.prototype);
+  client.ensureInitialized = async () => {};
+  client.syncScopedVerificationDocument = async () => ({
+    absPath: "/tmp/Module.fst",
+    uri: "file:///tmp/Module.fst",
+    text: "module Module\n\nlet a = assert True\nlet b = assert False\n"
+  });
+  client.request = async () => {
+    throw new Error("documentSymbol unavailable");
+  };
+  client.extractDefinitionsFromDocumentSymbols = FstarLspClient.prototype.extractDefinitionsFromDocumentSymbols;
+  client.extractDefinitionsFromText = FstarLspClient.prototype.extractDefinitionsFromText;
+
+  const out = await client.listDefinitions("/tmp/Module.fst", 5000);
+
+  assert.equal(out.file, "/tmp/Module.fst");
+  assert.deepEqual(
+    out.definitions.map((d) => ({ name: d.name, startLine: d.startLine, endLine: d.endLine, resolver: d.resolver })),
+    [
+      { name: "let a = assert True", startLine: 3, endLine: 3, resolver: "fallback" },
+      { name: "let b = assert False", startLine: 4, endLine: 5, resolver: "fallback" }
+    ]
+  );
+});
+
 test("verifyRange laxes to start line and verifies through end line", async () => {
   const client = Object.create(FstarLspClient.prototype);
   const state = {
@@ -318,7 +380,7 @@ test(
   }
 );
 
-test("callTool routes fstar_check_file and fstar_check_definition", async () => {
+test("callTool routes file, definition, list_definitions and verify_range tools", async () => {
   const server = Object.create(FstarMcpServer.prototype);
   const seen = {};
   server.lsp = {
@@ -329,6 +391,10 @@ test("callTool routes fstar_check_file and fstar_check_definition", async () => 
     async verifyDefinition(filePath, line, character, timeoutMs) {
       seen.definition = [filePath, line, character, timeoutMs];
       return { ok: "definition" };
+    },
+    async listDefinitions(filePath, timeoutMs) {
+      seen.listDefinitions = [filePath, timeoutMs];
+      return { ok: "list_definitions" };
     },
     async verifyRange(filePath, startLine, endLine, timeoutMs) {
       seen.range = [filePath, startLine, endLine, timeoutMs];
@@ -354,6 +420,10 @@ test("callTool routes fstar_check_file and fstar_check_definition", async () => 
     line: 7,
     timeout_ms: 456
   });
+  const listOut = await server.callTool("fstar_list_definitions", {
+    file_path: "Defs.fst",
+    timeout_ms: 654
+  });
   const rangeOut = await server.callTool("verify_range", {
     file_path: "C.fst",
     start_line: 2,
@@ -363,8 +433,10 @@ test("callTool routes fstar_check_file and fstar_check_definition", async () => 
 
   assert.deepEqual(seen.file, ["A.fst", 123]);
   assert.deepEqual(seen.definition, ["B.fst", 7, 1, 456]);
+  assert.deepEqual(seen.listDefinitions, ["Defs.fst", 654]);
   assert.deepEqual(seen.range, ["C.fst", 2, 9, 789]);
   assert.deepEqual(fileOut, { ok: "file" });
   assert.deepEqual(defOut, { ok: "definition" });
+  assert.deepEqual(listOut, { ok: "list_definitions" });
   assert.deepEqual(rangeOut, { ok: "range" });
 });
