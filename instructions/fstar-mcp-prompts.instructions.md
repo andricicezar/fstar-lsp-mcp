@@ -16,7 +16,7 @@ Use these prompt templates when working on F* with MCP (`fstar-lsp`).
 
 ## Get one definition body
 
-`Use MCP server fstar-lsp and run fstar_get_definition_body on /absolute/path/Module.fst with line N. Return definition range and full body text.`
+`Use MCP server fstar-lsp and run fstar_show_definition on /absolute/path/Module.fst with line N. Return definition range and full body text.`
 
 ## Get symbol info in a definition
 

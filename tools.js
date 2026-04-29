@@ -52,7 +52,7 @@ const TOOL_SPECS = [
     execute: (lsp, args) => lsp.outlineFile(args.file_path, args.timeout_ms ?? 30000)
   },
   {
-    name: "fstar_get_definition_body",
+    name: "fstar_show_definition",
     description: "Return the body and range of a definition, by line or definition name.",
     inputSchema: {
       type: "object",

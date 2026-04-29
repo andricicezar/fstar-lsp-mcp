@@ -76,7 +76,7 @@ async function runSymbolInfoToolOnFixture(
 async function runDefinitionBodyToolOnFixture(line, timeoutMs = 90000) {
   const server = new FstarMcpServer();
   try {
-    return await server.callTool("fstar_get_definition_body", {
+    return await server.callTool("fstar_show_definition", {
       file_path: VERIFY_RANGE_FIXTURE_PATH,
       line,
       timeout_ms: timeoutMs
@@ -619,7 +619,7 @@ test("getSymbolInfo probes inside qualified symbol to retrieve hover", async () 
 });
 
 test(
-  "fstar_get_definition_body returns concise definition name for fixture line 4",
+  "fstar_show_definition returns concise definition name for fixture line 4",
   { skip: !HAS_FSTAR_EXE, timeout: 180000 },
   async () => {
     const out = await runDefinitionBodyToolOnFixture(4);
@@ -803,7 +803,7 @@ test(
     file_path: "Outline.fst",
     timeout_ms: 321
   });
-  const definitionBodyOut = await server.callTool("fstar_get_definition_body", {
+  const definitionBodyOut = await server.callTool("fstar_show_definition", {
     file_path: "Body.fst",
     line: 11,
     character: 2,

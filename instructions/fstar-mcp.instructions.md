@@ -7,7 +7,7 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 - `fstar_check_file`
 - `fstar_check_definition`
 - `fstar_outline_file`
-- `fstar_get_definition_body`
+- `fstar_show_definition`
 - `fstar_verify_range`
 - `fstar_diagnostics`
 - `fstar_get_symbol_info`
@@ -16,7 +16,7 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 
 1. Run `fstar_check_file` first on the target file.
 2. Use `fstar_outline_file` to retrieve the outline from the LSP API.
-3. Use `fstar_get_definition_body` when you need the exact body text for a definition.
+3. Use `fstar_show_definition` when you need the exact body text for a definition.
 4. If errors exist, use `fstar_diagnostics` to collect full diagnostics.
 5. For focused proof iteration, use `fstar_check_definition` with a line inside the target definition.
 6. For focused line-window checks, use `fstar_verify_range` with `start_line` and `end_line`.
@@ -49,13 +49,13 @@ Use this tool to request an outline of a file from the LSP API.
 - Output: `outline` as a single string with one `startLine-endLine: first line` entry per line.
 - Typical use: `Use MCP server fstar-lsp and run fstar_outline_file on /absolute/path/Module.fst.`
 
-## Get definition body (`fstar_get_definition_body`)
+## Get definition body (`fstar_show_definition`)
 
 Use this tool to retrieve the exact text body and range of a definition.
 
 - Inputs: `file_path`, and either (`line`, optional `character`) or (`definition_name`, optional `definition_start_line`), plus optional `timeout_ms`
 - Output: resolved definition metadata plus `body` text.
-- Typical use: `Use MCP server fstar-lsp and run fstar_get_definition_body on /absolute/path/Module.fst with line N.`
+- Typical use: `Use MCP server fstar-lsp and run fstar_show_definition on /absolute/path/Module.fst with line N.`
 
 ## Symbol info inside a definition (`fstar_get_symbol_info`)
 
