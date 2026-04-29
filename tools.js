@@ -154,20 +154,6 @@ const TOOL_SPECS = [
         args.definition_start_line ?? null,
         args.timeout_ms ?? 30000
       )
-  },
-  {
-    name: "fstar_definition",
-    description: "Get definition locations at a 1-based line/column position.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        file_path: { type: "string" },
-        line: { type: "integer", minimum: 1 },
-        character: { type: "integer", minimum: 1 }
-      },
-      required: ["file_path", "line", "character"]
-    },
-    execute: (lsp, args) => lsp.definition(args.file_path, args.line, args.character)
   }
 ];
 

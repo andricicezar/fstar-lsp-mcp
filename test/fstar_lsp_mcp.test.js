@@ -787,9 +787,6 @@ test(
     async getSymbolInfo(filePath, definitionName, symbolName, definitionStartLine, timeoutMs) {
       seen.symbolInfo = [filePath, definitionName, symbolName, definitionStartLine, timeoutMs];
       return { ok: "symbol_info" };
-    },
-    async definition() {
-      return {};
     }
   };
 

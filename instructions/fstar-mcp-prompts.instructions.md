@@ -30,10 +30,6 @@ Use these prompt templates when working on F* with MCP (`fstar-lsp`).
 
 `Use MCP server fstar-lsp. First run fstar_diagnostics on /absolute/path/Module.fst, then explain the error around line N and suggest the smallest fix.`
 
-## Navigate to declaration
-
-`Use MCP server fstar-lsp and call fstar_definition for /absolute/path/Module.fst at line N character C. Show the declaration location and why it matters.`
-
 ## Edit-then-recheck loop
 
 `Fix the failing proof in /absolute/path/Module.fst. Use fstar_check_file after each change and stop when there are zero errors.`
