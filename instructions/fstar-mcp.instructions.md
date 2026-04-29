@@ -5,7 +5,7 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 ## Available MCP tools
 
 - `fstar_check_file`
-- `fstar_check_definition`
+- `fstar_verify_definition`
 - `fstar_outline_file`
 - `fstar_verify_range`
 - `fstar_diagnostics`
@@ -16,19 +16,19 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 1. Run `fstar_check_file` first on the target file.
 2. Use `fstar_outline_file` to retrieve the outline from the LSP API.
 3. If errors exist, use `fstar_diagnostics` to collect full diagnostics.
-4. For focused proof iteration, use `fstar_check_definition` with a line inside the target definition.
+4. For focused proof iteration, use `fstar_verify_definition` with a line inside the target definition.
 5. For focused line-window checks, use `fstar_verify_range` with `start_line` and `end_line`.
 6. Use `fstar_get_symbol_info` to inspect a symbol inside a named definition.
-7. After edits, rerun `fstar_check_file`, `fstar_check_definition`, or `fstar_verify_range` as appropriate.
+7. After edits, rerun `fstar_check_file`, `fstar_verify_definition`, or `fstar_verify_range` as appropriate.
 
-## Definition-scoped verification (`fstar_check_definition`)
+## Definition-scoped verification (`fstar_verify_definition`)
 
 Use this tool to verify one top-level definition without verifying later definitions in the file.
 
 - Inputs: `file_path`, `line`, optional `character`, optional `timeout_ms`
 - Line/character are 1-based.
 - Behavior: first lax-checks up to the start of the containing definition, then strictly verifies through the end of that definition.
-- Typical use: `Use MCP server fstar-lsp and run fstar_check_definition on /absolute/path/Module.fst at line N character C.`
+- Typical use: `Use MCP server fstar-lsp and run fstar_verify_definition on /absolute/path/Module.fst at line N character C.`
 
 ## Line-range verification (`fstar_verify_range`)
 
@@ -58,7 +58,7 @@ Use this tool when you know the definition and symbol names but not exact line/c
 ## Conventions
 
 - Prefer absolute file paths when possible.
-- Treat line/character inputs as 1-based for MCP check_definition tools, and line inputs as 1-based for `fstar_verify_range`.
+- Treat line/character inputs as 1-based for MCP verify_definition tools, and line inputs as 1-based for `fstar_verify_range`.
 - Report diagnostics with file, line, character, and full message.
 - If verification times out, report timeout explicitly and continue with available diagnostics.
 

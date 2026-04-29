@@ -104,7 +104,7 @@ test("verifyFile reports full diagnostics and final position", async () => {
   assert.deepEqual(calls, [{ position: { line: 1, character: 5 }, lax: false }]);
 });
 
-test("verifyDefinition laxes to target start and scopes diagnostics to definition range", async () => {
+test("verifyDefinition delegates to verifyRange scoped to resolved definition", async () => {
   const client = Object.create(FstarLspClient.prototype);
   const definition = {
     name: "let compat_oval_ref",
@@ -112,40 +112,39 @@ test("verifyDefinition laxes to target start and scopes diagnostics to definitio
     source: "fallback",
     range: range(10, 0, 20, 0)
   };
-  const state = {
-    diagnostics: [
-      diag(1, 5, 2, "outside-error"),
-      diag(1, 14, 6, "inside-error"),
-      diag(2, 20, 0, "inside-warning")
-    ],
-    statusKinds: ["failed", "ok"],
-    statusFragments: [
-      { kind: "failed", range: range(3, 0, 8, 0) },
-      { kind: "ok", range: range(10, 0, 20, 0) }
-    ]
-  };
-  const calls = [];
+  const seen = {};
 
   client.ensureInitialized = async () => {};
-  client.syncDocument = () => ({
+  client.syncScopedVerificationDocument = async () => ({
     absPath: "/tmp/Module.fst",
     uri: "file:///tmp/Module.fst",
-    text: "x\ny",
-    state,
-    cache: { lspUpdated: false }
+    text: "module M\nlet compat_oval_ref = 0\n"
   });
-  client.resolveDefinitionAtPosition = async () => definition;
-  client.verifyToPosition = async (_uri, _state, position, lax) => {
-    calls.push({ position, lax });
-    return "ok";
+  client.resolveDefinitionAtPosition = async (_uri, _text, line, character) => {
+    seen.resolve = [line, character];
+    return definition;
+  };
+  client.verifyRange = async (filePath, startLine, endLine, timeoutMs) => {
+    seen.verifyRange = [filePath, startLine, endLine, timeoutMs];
+    return {
+      errors: 1,
+      warnings: 1,
+      status: ["ok"],
+      timedOut: false,
+      laxPrefixTimedOut: false,
+      verificationMs: 42,
+      verificationSeconds: 0.042,
+      diagnostics: [
+        { severity: "error", line: 15, message: "inside-error" },
+        { severity: "warning", line: 21, message: "inside-warning" }
+      ]
+    };
   };
 
   const out = await client.verifyDefinition("/tmp/Module.fst", 15, 1, 5000);
 
-  assert.deepEqual(calls, [
-    { position: { line: 10, character: 0 }, lax: true },
-    { position: { line: 20, character: 0 }, lax: false }
-  ]);
+  assert.deepEqual(seen.resolve, [14, 0]);
+  assert.deepEqual(seen.verifyRange, ["/tmp/Module.fst", 11, 21, 5000]);
   assert.equal(out.errors, 1);
   assert.equal(out.warnings, 1);
   assert.deepEqual(out.status, ["ok"]);
@@ -157,6 +156,9 @@ test("verifyDefinition laxes to target start and scopes diagnostics to definitio
     out.diagnostics.map((d) => d.line),
     [15, 21]
   );
+  assert.equal(out.definition.name, "let compat_oval_ref");
+  assert.equal(out.definition.startLine, 11);
+  assert.equal(out.definition.endLine, 21);
 });
 
 test("verifyDefinition marks laxPrefixTimedOut when lax phase times out", async () => {
@@ -167,25 +169,24 @@ test("verifyDefinition marks laxPrefixTimedOut when lax phase times out", async 
     source: "fallback",
     range: range(4, 0, 9, 0)
   };
-  const state = {
-    diagnostics: [],
-    statusKinds: ["ok"],
-    statusFragments: [{ kind: "ok", range: definition.range }]
-  };
-  let step = 0;
-
   client.ensureInitialized = async () => {};
-  client.syncDocument = () => ({
+  client.syncScopedVerificationDocument = async () => ({
     absPath: "/tmp/Module.fst",
     uri: "file:///tmp/Module.fst",
-    text: "x",
-    state,
-    cache: { lspUpdated: false }
+    text: "module M\nlet x = 0\n"
   });
   client.resolveDefinitionAtPosition = async () => definition;
-  client.verifyToPosition = async () => {
-    step += 1;
-    return step === 1 ? "timeout" : "ok";
+  client.verifyRange = async () => {
+    return {
+      errors: 0,
+      warnings: 0,
+      status: ["ok"],
+      timedOut: false,
+      laxPrefixTimedOut: true,
+      verificationMs: 1,
+      verificationSeconds: 0.001,
+      diagnostics: []
+    };
   };
 
   const out = await client.verifyDefinition("/tmp/Module.fst", 5, 1, 5000);
@@ -202,25 +203,24 @@ test("verifyDefinition marks timedOut when strict phase times out", async () => 
     source: "fallback",
     range: range(4, 0, 9, 0)
   };
-  const state = {
-    diagnostics: [],
-    statusKinds: ["started"],
-    statusFragments: []
-  };
-  let step = 0;
-
   client.ensureInitialized = async () => {};
-  client.syncDocument = () => ({
+  client.syncScopedVerificationDocument = async () => ({
     absPath: "/tmp/Module.fst",
     uri: "file:///tmp/Module.fst",
-    text: "x",
-    state,
-    cache: { lspUpdated: false }
+    text: "module M\nlet x = 0\n"
   });
   client.resolveDefinitionAtPosition = async () => definition;
-  client.verifyToPosition = async () => {
-    step += 1;
-    return step === 2 ? "timeout" : "ok";
+  client.verifyRange = async () => {
+    return {
+      errors: 0,
+      warnings: 0,
+      status: ["started"],
+      timedOut: true,
+      laxPrefixTimedOut: false,
+      verificationMs: 1,
+      verificationSeconds: 0.001,
+      diagnostics: []
+    };
   };
 
   const out = await client.verifyDefinition("/tmp/Module.fst", 5, 1, 5000);
@@ -765,7 +765,7 @@ test(
     file_path: "A.fst",
     timeout_ms: 123
   });
-  const defOut = await server.callTool("fstar_check_definition", {
+  const defOut = await server.callTool("fstar_verify_definition", {
     file_path: "B.fst",
     line: 7,
     timeout_ms: 456

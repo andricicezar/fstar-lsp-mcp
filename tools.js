@@ -15,7 +15,7 @@ const TOOL_SPECS = [
     execute: (lsp, args) => lsp.verifyFile(args.file_path, args.timeout_ms ?? 30000)
   },
   {
-    name: "fstar_check_definition",
+    name: "fstar_verify_definition",
     description: "Verify only one top-level definition: lax up to its start, then verify through its end.",
     inputSchema: {
       type: "object",
