@@ -784,9 +784,6 @@ test(
     async diagnostics() {
       return {};
     },
-    async hover() {
-      return {};
-    },
     async getSymbolInfo(filePath, definitionName, symbolName, definitionStartLine, timeoutMs) {
       seen.symbolInfo = [filePath, definitionName, symbolName, definitionStartLine, timeoutMs];
       return { ok: "symbol_info" };

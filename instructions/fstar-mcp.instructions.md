@@ -10,7 +10,6 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 - `fstar_get_definition_body`
 - `fstar_verify_range`
 - `fstar_diagnostics`
-- `fstar_hover`
 - `fstar_get_symbol_info`
 - `fstar_definition`
 
@@ -23,7 +22,7 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 5. For focused proof iteration, use `fstar_check_definition` with a line inside the target definition.
 6. For focused line-window checks, use `fstar_verify_range` with `start_line` and `end_line`.
 7. Use `fstar_get_symbol_info` to inspect a symbol inside a named definition.
-8. Use `fstar_hover` and `fstar_definition` for direct position-based inspection.
+8. Use `fstar_definition` for direct position-based inspection.
 9. After edits, rerun `fstar_check_file`, `fstar_check_definition`, or `fstar_verify_range` as appropriate.
 
 ## Definition-scoped verification (`fstar_check_definition`)
@@ -71,7 +70,7 @@ Use this tool when you know the definition and symbol names but not exact line/c
 ## Conventions
 
 - Prefer absolute file paths when possible.
-- Treat line/character inputs as 1-based for MCP hover/definition/check_definition tools, and line inputs as 1-based for `fstar_verify_range`.
+- Treat line/character inputs as 1-based for MCP definition/check_definition tools, and line inputs as 1-based for `fstar_verify_range`.
 - Report diagnostics with file, line, character, and full message.
 - If verification times out, report timeout explicitly and continue with available diagnostics.
 

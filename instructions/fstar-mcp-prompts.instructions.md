@@ -30,10 +30,6 @@ Use these prompt templates when working on F* with MCP (`fstar-lsp`).
 
 `Use MCP server fstar-lsp. First run fstar_diagnostics on /absolute/path/Module.fst, then explain the error around line N and suggest the smallest fix.`
 
-## Symbol understanding at a location
-
-`Use MCP server fstar-lsp and call fstar_hover for /absolute/path/Module.fst at line N character C. Explain the type/info in plain language.`
-
 ## Navigate to declaration
 
 `Use MCP server fstar-lsp and call fstar_definition for /absolute/path/Module.fst at line N character C. Show the declaration location and why it matters.`

@@ -128,20 +128,6 @@ const TOOL_SPECS = [
     execute: (lsp, args) => lsp.diagnostics(args.file_path)
   },
   {
-    name: "fstar_hover",
-    description: "Get hover information at a 1-based line/column position.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        file_path: { type: "string" },
-        line: { type: "integer", minimum: 1 },
-        character: { type: "integer", minimum: 1 }
-      },
-      required: ["file_path", "line", "character"]
-    },
-    execute: (lsp, args) => lsp.hover(args.file_path, args.line, args.character)
-  },
-  {
     name: "fstar_get_symbol_info",
     description:
       "Find a symbol inside a definition, return hover info, and include the symbol declaration location.",
