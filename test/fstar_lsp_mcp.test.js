@@ -296,6 +296,72 @@ test("outlineFile fallback does not parse comments out (Emacs parity)", async ()
   assert.deepEqual(out, { outline: "2-2: let commented = 0\n 4-4: let real = 1" });
 });
 
+test("documentation returns symbol type using hover", async () => {
+  const client = Object.create(FstarLspClient.prototype);
+  client.ensureInitialized = async () => {};
+  client.syncDocument = () => ({
+    absPath: "/tmp/Module.fst",
+    uri: "file:///tmp/Module.fst",
+    text: "module Module\nlet y = foo 0\n"
+  });
+  client.request = async (method) => {
+    assert.equal(method, "textDocument/hover");
+    return {
+      contents: {
+        kind: "markdown",
+        value: "```fstar\nfoo:\nint -> Tot int\n```"
+      }
+    };
+  };
+
+  const out = await client.documentation("/tmp/Module.fst", "foo", 5000);
+
+  assert.deepEqual(out, {
+    file: "/tmp/Module.fst",
+    symbol: "foo",
+    line: 2,
+    character: 9,
+    type: "int -> Tot int"
+  });
+});
+
+test("print returns symbol definition body from definition location", async () => {
+  const client = Object.create(FstarLspClient.prototype);
+  client.ensureInitialized = async () => {};
+  client.syncDocument = (filePath) => {
+    if (filePath === "/tmp/Module.fst") {
+      return {
+        absPath: "/tmp/Module.fst",
+        uri: "file:///tmp/Module.fst",
+        text: "module Module\nlet y = foo 0\n"
+      };
+    }
+    if (filePath === "/tmp/Defs.fst") {
+      return {
+        absPath: "/tmp/Defs.fst",
+        uri: "file:///tmp/Defs.fst",
+        text: "module Defs\nlet foo x =\n  x + 1\nlet bar = 0\n"
+      };
+    }
+    throw new Error(`unexpected file path: ${filePath}`);
+  };
+  client.request = async (method) => {
+    assert.equal(method, "textDocument/definition");
+    return [{ targetUri: "file:///tmp/Defs.fst", targetSelectionRange: range(1, 0, 1, 3) }];
+  };
+
+  const out = await client.print("/tmp/Module.fst", "foo", 5000);
+
+  assert.deepEqual(out, {
+    file: "/tmp/Module.fst",
+    symbol: "foo",
+    definitionFile: "/tmp/Defs.fst",
+    startLine: 2,
+    endLine: 3,
+    body: "let foo x =\n  x + 1"
+  });
+});
+
 test("listDefinitions returns top-level definitions from document symbols", async () => {
   const client = Object.create(FstarLspClient.prototype);
   client.ensureInitialized = async () => {};
@@ -377,10 +443,17 @@ test("getDefinitionBody resolves definition by line and returns body", async () 
       range: range(1, 0, 2, 7)
     };
   };
+  client.print = async (filePath, symbolName, timeoutMs, options) => {
+    seen.print = [filePath, symbolName, timeoutMs, options?.position?.line, options?.position?.character, options?.includeBody];
+    return {
+      body: "let foo x =\n  x + 1"
+    };
+  };
 
   const out = await client.getDefinitionBody("/tmp/Module.fst", 2, null, null, 1, 5000);
 
   assert.deepEqual(seen.resolveByLine, [1, 0]);
+  assert.deepEqual(seen.print, ["/tmp/Module.fst", "foo", 5000, 1, 0, true]);
   assert.equal(out.file, "/tmp/Module.fst");
   assert.equal(out.definition.name, "foo");
   assert.equal(out.definition.startLine, 2);
@@ -406,10 +479,17 @@ test("getDefinitionBody resolves definition by name and returns body", async () 
       range: range(2, 0, 3, 11)
     };
   };
+  client.print = async (filePath, symbolName, timeoutMs, options) => {
+    seen.print = [filePath, symbolName, timeoutMs, options?.position?.line, options?.position?.character, options?.includeBody];
+    return {
+      body: "let beta x =\n  x + alpha"
+    };
+  };
 
   const out = await client.getDefinitionBody("/tmp/Module.fst", null, "beta", 3, 1, 5000);
 
   assert.deepEqual(seen.resolveByName, ["beta", 3]);
+  assert.deepEqual(seen.print, ["/tmp/Module.fst", "beta", 5000, 2, 0, true]);
   assert.equal(out.definition.name, "beta");
   assert.equal(out.definition.startLine, 3);
   assert.equal(out.definition.endLine, 4);
