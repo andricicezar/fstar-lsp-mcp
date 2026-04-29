@@ -52,46 +52,6 @@ const TOOL_SPECS = [
     execute: (lsp, args) => lsp.outlineFile(args.file_path, args.timeout_ms ?? 30000)
   },
   {
-    name: "fstar_show_definition",
-    description: "Return the body and range of a definition, by line or definition name.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        file_path: { type: "string", description: "Absolute or relative path to an F* file." },
-        line: {
-          type: "integer",
-          minimum: 1,
-          description: "Optional 1-based line inside the target definition."
-        },
-        character: {
-          type: "integer",
-          minimum: 1,
-          description: "Optional 1-based character used with line (default: 1)."
-        },
-        definition_name: {
-          type: "string",
-          description: "Optional definition name/text used when line is not provided."
-        },
-        definition_start_line: {
-          type: "integer",
-          minimum: 1,
-          description: "Optional 1-based start line used to disambiguate definition_name."
-        },
-        timeout_ms: { type: "integer", minimum: 1000, description: "Optional timeout for symbol query." }
-      },
-      required: ["file_path"]
-    },
-    execute: (lsp, args) =>
-      lsp.getDefinitionBody(
-        args.file_path,
-        args.line ?? null,
-        args.definition_name ?? null,
-        args.definition_start_line ?? null,
-        args.character ?? 1,
-        args.timeout_ms ?? 30000
-      )
-  },
-  {
     name: "fstar_verify_range",
     description: "Verify a line range: lax to start_line, then verify through end_line.",
     inputSchema: {

@@ -14,10 +14,6 @@ Use these prompt templates when working on F* with MCP (`fstar-lsp`).
 
 `Use MCP server fstar-lsp and run fstar_outline_file on /absolute/path/Module.fst. Return the outline string with one start-end line entry per line.`
 
-## Get one definition body
-
-`Use MCP server fstar-lsp and run fstar_show_definition on /absolute/path/Module.fst with line N. Return definition range and full body text.`
-
 ## Get symbol info in a definition
 
 `Use MCP server fstar-lsp and run fstar_get_symbol_info on /absolute/path/Module.fst with definition_name "let foo", symbol_name "bar", and optionally definition_start_line N. Return hover info and symbolDefinition location.`

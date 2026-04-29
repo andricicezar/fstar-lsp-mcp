@@ -73,19 +73,6 @@ async function runSymbolInfoToolOnFixture(
   }
 }
 
-async function runDefinitionBodyToolOnFixture(line, timeoutMs = 90000) {
-  const server = new FstarMcpServer();
-  try {
-    return await server.callTool("fstar_show_definition", {
-      file_path: VERIFY_RANGE_FIXTURE_PATH,
-      line,
-      timeout_ms: timeoutMs
-    });
-  } finally {
-    await stopLspClient(server.lsp);
-  }
-}
-
 test("verifyFile reports full diagnostics and final position", async () => {
   const client = Object.create(FstarLspClient.prototype);
   const state = {
@@ -619,18 +606,6 @@ test("getSymbolInfo probes inside qualified symbol to retrieve hover", async () 
 });
 
 test(
-  "fstar_show_definition returns concise definition name for fixture line 4",
-  { skip: !HAS_FSTAR_EXE, timeout: 180000 },
-  async () => {
-    const out = await runDefinitionBodyToolOnFixture(4);
-    assert.equal(out.file, VERIFY_RANGE_FIXTURE_PATH);
-    assert.equal(out.definition.name, "y");
-    assert.equal(out.definition.startLine, 4);
-    assert.match(out.body, /^let y = assert/);
-  }
-);
-
-test(
   "fstar_get_symbol_info returns hover/type for Set.equal in definition y",
   { skip: !HAS_FSTAR_EXE, timeout: 180000 },
   async () => {
@@ -756,7 +731,7 @@ test(
 );
 
 test(
-  "callTool routes file, definition, outline, definition_body, symbol_info and fstar_verify_range tools",
+  "callTool routes file, definition, outline, symbol_info and fstar_verify_range tools",
   async () => {
   const server = Object.create(FstarMcpServer.prototype);
   const seen = {};
@@ -772,10 +747,6 @@ test(
     async outlineFile(filePath, timeoutMs) {
       seen.outline = [filePath, timeoutMs];
       return { ok: "outline" };
-    },
-    async getDefinitionBody(filePath, line, definitionName, definitionStartLine, character, timeoutMs) {
-      seen.definitionBody = [filePath, line, definitionName, definitionStartLine, character, timeoutMs];
-      return { ok: "definition_body" };
     },
     async verifyRange(filePath, startLine, endLine, timeoutMs) {
       seen.range = [filePath, startLine, endLine, timeoutMs];
@@ -803,12 +774,6 @@ test(
     file_path: "Outline.fst",
     timeout_ms: 321
   });
-  const definitionBodyOut = await server.callTool("fstar_show_definition", {
-    file_path: "Body.fst",
-    line: 11,
-    character: 2,
-    timeout_ms: 765
-  });
   const rangeOut = await server.callTool("fstar_verify_range", {
     file_path: "C.fst",
     start_line: 2,
@@ -826,13 +791,11 @@ test(
   assert.deepEqual(seen.file, ["A.fst", 123]);
   assert.deepEqual(seen.definition, ["B.fst", 7, 1, 456]);
   assert.deepEqual(seen.outline, ["Outline.fst", 321]);
-  assert.deepEqual(seen.definitionBody, ["Body.fst", 11, null, null, 2, 765]);
   assert.deepEqual(seen.range, ["C.fst", 2, 9, 789]);
   assert.deepEqual(seen.symbolInfo, ["D.fst", "let foo", "bar", 10, 987]);
   assert.deepEqual(fileOut, { ok: "file" });
   assert.deepEqual(defOut, { ok: "definition" });
   assert.deepEqual(outlineOut, { ok: "outline" });
-  assert.deepEqual(definitionBodyOut, { ok: "definition_body" });
   assert.deepEqual(rangeOut, { ok: "range" });
   assert.deepEqual(symbolInfoOut, { ok: "symbol_info" });
 }
