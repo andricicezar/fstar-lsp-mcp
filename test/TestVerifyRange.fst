@@ -1,5 +1,5 @@
 module TestVerifyRange
 
 let _ = assert False
-let _ = assert (1 < 2)
+let y = assert (Set.equal (Set.singleton 0) (Set.singleton 0))
 let _ = assert False

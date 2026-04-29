@@ -10,6 +10,7 @@ It provides:
 - `fstar_verify_range`
 - `fstar_diagnostics`
 - `fstar_hover`
+- `fstar_get_symbol_info`
 - `fstar_definition`
 
 ## Requirements
@@ -43,7 +44,8 @@ Typical flow:
 2. Use `fstar_list_definitions` to inspect top-level definitions and their line ranges.
 3. If needed, run `fstar_check_definition` on a specific definition.
 4. To verify only a specific line window, run `fstar_verify_range` with `start_line` and `end_line`.
-5. Use `fstar_diagnostics`, `fstar_hover`, and `fstar_definition` for debugging.
+5. Use `fstar_get_symbol_info` for symbol lookup inside a specific definition.
+6. Use `fstar_diagnostics`, `fstar_hover`, and `fstar_definition` for debugging.
 
 ## Run server manually
 

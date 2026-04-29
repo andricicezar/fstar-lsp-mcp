@@ -102,6 +102,34 @@ const TOOL_SPECS = [
     execute: (lsp, args) => lsp.hover(args.file_path, args.line, args.character)
   },
   {
+    name: "fstar_get_symbol_info",
+    description:
+      "Find a symbol inside a definition, return hover info, and include the symbol declaration location.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        file_path: { type: "string", description: "Absolute or relative path to an F* file." },
+        definition_name: { type: "string", description: "Name/text of the containing definition." },
+        definition_start_line: {
+          type: "integer",
+          minimum: 1,
+          description: "Optional 1-based line where the definition starts."
+        },
+        symbol_name: { type: "string", description: "Symbol name to look up in the definition body." },
+        timeout_ms: { type: "integer", minimum: 1000, description: "Optional timeout for symbol queries." }
+      },
+      required: ["file_path", "definition_name", "symbol_name"]
+    },
+    execute: (lsp, args) =>
+      lsp.getSymbolInfo(
+        args.file_path,
+        args.definition_name,
+        args.symbol_name,
+        args.definition_start_line ?? null,
+        args.timeout_ms ?? 30000
+      )
+  },
+  {
     name: "fstar_definition",
     description: "Get definition locations at a 1-based line/column position.",
     inputSchema: {

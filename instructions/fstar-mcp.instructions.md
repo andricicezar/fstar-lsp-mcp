@@ -10,6 +10,7 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 - `fstar_verify_range`
 - `fstar_diagnostics`
 - `fstar_hover`
+- `fstar_get_symbol_info`
 - `fstar_definition`
 
 ## Default workflow
@@ -19,8 +20,9 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 3. If errors exist, use `fstar_diagnostics` to collect full diagnostics.
 4. For focused proof iteration, use `fstar_check_definition` with a line inside the target definition.
 5. For focused line-window checks, use `fstar_verify_range` with `start_line` and `end_line`.
-6. Use `fstar_hover` and `fstar_definition` to inspect symbols near failing locations.
-7. After edits, rerun `fstar_check_file`, `fstar_check_definition`, or `fstar_verify_range` as appropriate.
+6. Use `fstar_get_symbol_info` to inspect a symbol inside a named definition.
+7. Use `fstar_hover` and `fstar_definition` for direct position-based inspection.
+8. After edits, rerun `fstar_check_file`, `fstar_check_definition`, or `fstar_verify_range` as appropriate.
 
 ## Definition-scoped verification (`fstar_check_definition`)
 
@@ -47,6 +49,14 @@ Use this tool to list top-level definitions in a file.
 - Inputs: `file_path`, optional `timeout_ms`
 - Output: definition `name` with `startLine` and `endLine` (and start/end characters).
 - Typical use: `Use MCP server fstar-lsp and run fstar_list_definitions on /absolute/path/Module.fst.`
+
+## Symbol info inside a definition (`fstar_get_symbol_info`)
+
+Use this tool when you know the definition and symbol names but not exact line/column.
+
+- Inputs: `file_path`, `definition_name`, optional `definition_start_line`, `symbol_name`, optional `timeout_ms`
+- Behavior: finds the first symbol occurrence inside the selected definition, returns hover info and symbol declaration location.
+- Typical use: `Use MCP server fstar-lsp and run fstar_get_symbol_info on /absolute/path/Module.fst for definition_name "let foo" and symbol_name "bar".`
 
 ## Conventions
 
