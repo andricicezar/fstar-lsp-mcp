@@ -83,21 +83,13 @@ test("verifyFile runs make verify from workspace root", async () => {
       status: 0,
       signal: null,
       stdout: "verified\n",
-      stderr: ""
+      stderr: "warning\n"
     };
   };
 
   const out = await client.verifyFile("/tmp/project/Module.fst", 1234);
 
-  assert.equal(out.file, "/tmp/project/Module.fst");
-  assert.equal(out.command, "make verify Module.fst");
-  assert.equal(out.cwd, "/tmp/workspace");
-  assert.equal(out.success, true);
-  assert.equal(out.timedOut, false);
-  assert.equal(out.exitCode, 0);
-  assert.equal(out.signal, null);
-  assert.equal(out.stdout, "verified\n");
-  assert.equal(out.stderr, "");
+  assert.equal(out, "verified\nwarning\n");
   assert.deepEqual(calls, [["Module.fst", 1234]]);
 });
 

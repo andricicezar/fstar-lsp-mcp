@@ -4,7 +4,7 @@ Use these prompt templates when working on F* with MCP (`fstar-lsp`).
 
 ## Verify a file
 
-`Use MCP server fstar-lsp and run fstar_verify_file on /absolute/path/Module.fst. Report make verification output and status.`
+`Use MCP server fstar-lsp and run fstar_verify_file on /absolute/path/Module.fst. Return the output string from make verification.`
 
 ## Verify one definition
 

@@ -3,7 +3,7 @@
 const TOOL_SPECS = [
   {
     name: "fstar_verify_file",
-    description: "Run `make verify <file_name>.fst` from the MCP startup directory.",
+    description: "Verifies an F* file using the Makefile.",
     inputSchema: {
       type: "object",
       properties: {
