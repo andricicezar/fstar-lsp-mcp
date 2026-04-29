@@ -67,6 +67,7 @@ node main.js
 
 - `main.js` — MCP server entrypoint
 - `tools.js` — tool registry/specs
-- `lib/lsp-client.js` — F* LSP client and verification logic
+- `lib/lsp-server-api.js` — low-level F* LSP API transport/state/cache sync
+- `lib/lsp-tooling.js` — MCP tool-level logic built on top of the LSP API
 - `scripts/install-fstar-lsp-mcp.js` — installer
 - `scripts/sync-fstar-lsp.js` — upstream bundle sync/verify
