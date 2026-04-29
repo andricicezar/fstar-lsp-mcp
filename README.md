@@ -6,6 +6,7 @@ It provides:
 
 - `fstar_check_file`
 - `fstar_check_definition`
+- `verify_range`
 - `fstar_diagnostics`
 - `fstar_hover`
 - `fstar_definition`
@@ -39,7 +40,8 @@ Typical flow:
 
 1. Run `fstar_check_file` on a target `.fst`/`.fsti` file.
 2. If needed, run `fstar_check_definition` on a specific definition.
-3. Use `fstar_diagnostics`, `fstar_hover`, and `fstar_definition` for debugging.
+3. To verify only a specific line window, run `verify_range` with `start_line` and `end_line`.
+4. Use `fstar_diagnostics`, `fstar_hover`, and `fstar_definition` for debugging.
 
 ## Run server manually
 

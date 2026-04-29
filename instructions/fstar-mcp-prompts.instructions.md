@@ -10,6 +10,10 @@ Use these prompt templates when working on F* with MCP (`fstar-lsp`).
 
 `Use MCP server fstar-lsp and run fstar_check_definition on /absolute/path/Module.fst at line N character C. Report the definition range and diagnostics.`
 
+## Verify a line range
+
+`Use MCP server fstar-lsp and run verify_range on /absolute/path/Module.fst with start_line N and end_line M. Report range diagnostics and timeout status.`
+
 ## Diagnose one failing location
 
 `Use MCP server fstar-lsp. First run fstar_diagnostics on /absolute/path/Module.fst, then explain the error around line N and suggest the smallest fix.`

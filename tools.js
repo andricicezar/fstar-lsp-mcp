@@ -39,6 +39,30 @@ const TOOL_SPECS = [
       lsp.verifyDefinition(args.file_path, args.line, args.character ?? 1, args.timeout_ms ?? 30000)
   },
   {
+    name: "verify_range",
+    description: "Verify a line range: lax to start_line, then verify through end_line.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        file_path: { type: "string", description: "Absolute or relative path to an F* file." },
+        start_line: {
+          type: "integer",
+          minimum: 1,
+          description: "1-based start line for strict verification."
+        },
+        end_line: {
+          type: "integer",
+          minimum: 1,
+          description: "1-based end line for strict verification."
+        },
+        timeout_ms: { type: "integer", minimum: 1000, description: "Optional timeout per phase." }
+      },
+      required: ["file_path", "start_line", "end_line"]
+    },
+    execute: (lsp, args) =>
+      lsp.verifyRange(args.file_path, args.start_line, args.end_line, args.timeout_ms ?? 30000)
+  },
+  {
     name: "fstar_diagnostics",
     description: "Get current diagnostics cached by the F* LSP for a file.",
     inputSchema: {

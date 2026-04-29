@@ -6,6 +6,7 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 
 - `fstar_check_file`
 - `fstar_check_definition`
+- `verify_range`
 - `fstar_diagnostics`
 - `fstar_hover`
 - `fstar_definition`
@@ -15,8 +16,9 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 1. Run `fstar_check_file` first on the target file.
 2. If errors exist, use `fstar_diagnostics` to collect full diagnostics.
 3. For focused proof iteration, use `fstar_check_definition` with a line inside the target definition.
-4. Use `fstar_hover` and `fstar_definition` to inspect symbols near failing locations.
-5. After edits, rerun `fstar_check_file` or `fstar_check_definition` as appropriate.
+4. For focused line-window checks, use `verify_range` with `start_line` and `end_line`.
+5. Use `fstar_hover` and `fstar_definition` to inspect symbols near failing locations.
+6. After edits, rerun `fstar_check_file`, `fstar_check_definition`, or `verify_range` as appropriate.
 
 ## Definition-scoped verification (`fstar_check_definition`)
 
@@ -27,10 +29,19 @@ Use this tool to verify one top-level definition without verifying later definit
 - Behavior: first lax-checks up to the start of the containing definition, then strictly verifies through the end of that definition.
 - Typical use: `Use MCP server fstar-lsp and run fstar_check_definition on /absolute/path/Module.fst at line N character C.`
 
+## Line-range verification (`verify_range`)
+
+Use this tool to verify a specific inclusive line range without verifying the full file.
+
+- Inputs: `file_path`, `start_line`, `end_line`, optional `timeout_ms`
+- Lines are 1-based and inclusive.
+- Behavior: first lax-checks to `start_line`, then strictly verifies through `end_line`.
+- Typical use: `Use MCP server fstar-lsp and run verify_range on /absolute/path/Module.fst from start_line N to end_line M.`
+
 ## Conventions
 
 - Prefer absolute file paths when possible.
-- Treat line/character inputs as 1-based for MCP hover/definition/check_definition tools.
+- Treat line/character inputs as 1-based for MCP hover/definition/check_definition tools, and line inputs as 1-based for `verify_range`.
 - Report diagnostics with file, line, character, and full message.
 - If verification times out, report timeout explicitly and continue with available diagnostics.
 
