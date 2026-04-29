@@ -2,8 +2,8 @@
 
 const TOOL_SPECS = [
   {
-    name: "fstar_check_file",
-    description: "Sync a .fst/.fsti file from disk and verify it through the F* LSP.",
+    name: "fstar_verify_file",
+    description: "Run `make verify <file_name>.fst` from the MCP startup directory.",
     inputSchema: {
       type: "object",
       properties: {

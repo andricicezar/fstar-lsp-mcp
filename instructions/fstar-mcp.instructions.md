@@ -4,7 +4,7 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 
 ## Available MCP tools
 
-- `fstar_check_file`
+- `fstar_verify_file`
 - `fstar_verify_definition`
 - `fstar_outline_file`
 - `fstar_verify_range`
@@ -13,13 +13,13 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 
 ## Default workflow
 
-1. Run `fstar_check_file` first on the target file.
+1. Run `fstar_verify_file` first on the target file.
 2. Use `fstar_outline_file` to retrieve the outline from the LSP API.
 3. If errors exist, use `fstar_diagnostics` to collect full diagnostics.
 4. For focused proof iteration, use `fstar_verify_definition` with a line inside the target definition.
 5. For focused line-window checks, use `fstar_verify_range` with `start_line` and `end_line`.
 6. Use `fstar_get_symbol_info` to inspect a symbol inside a named definition.
-7. After edits, rerun `fstar_check_file`, `fstar_verify_definition`, or `fstar_verify_range` as appropriate.
+7. After edits, rerun `fstar_verify_file`, `fstar_verify_definition`, or `fstar_verify_range` as appropriate.
 
 ## Definition-scoped verification (`fstar_verify_definition`)
 

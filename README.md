@@ -4,7 +4,7 @@ MCP server that exposes F* language-server checks as tools for GitHub Copilot CL
 
 It provides:
 
-- `fstar_check_file`
+- `fstar_verify_file`
 - `fstar_verify_definition`
 - `fstar_outline_file`
 - `fstar_verify_range`
@@ -38,7 +38,7 @@ Once installed, the server is available as `fstar-lsp`.
 
 Typical flow:
 
-1. Run `fstar_check_file` on a target `.fst`/`.fsti` file.
+1. Run `fstar_verify_file` on a target `.fst` file.
 2. Use `fstar_outline_file` to retrieve the file outline from the LSP API as compact `start-end: first line` entries.
 3. If needed, run `fstar_verify_definition` on a specific definition.
 4. To verify only a specific line window, run `fstar_verify_range` with `start_line` and `end_line`.

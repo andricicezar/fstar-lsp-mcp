@@ -73,35 +73,32 @@ async function runSymbolInfoToolOnFixture(
   }
 }
 
-test("verifyFile reports full diagnostics and final position", async () => {
+test("verifyFile runs make verify from workspace root", async () => {
   const client = Object.create(FstarLspClient.prototype);
-  const state = {
-    diagnostics: [diag(1, 2, 4, "error"), diag(2, 5, 1, "warning")],
-    statusKinds: ["started", "ok"]
-  };
+  client.workspaceRoot = "/tmp/workspace";
   const calls = [];
-
-  client.ensureInitialized = async () => {};
-  client.syncDocument = () => ({
-    absPath: "/tmp/Module.fst",
-    uri: "file:///tmp/Module.fst",
-    text: "line1\nline2",
-    state
-  });
-  client.verifyToPosition = async (_uri, _state, position, lax) => {
-    calls.push({ position, lax });
-    return "ok";
+  client.runMakeVerify = (fileName, timeoutMs) => {
+    calls.push([fileName, timeoutMs]);
+    return {
+      status: 0,
+      signal: null,
+      stdout: "verified\n",
+      stderr: ""
+    };
   };
 
-  const out = await client.verifyFile("/tmp/Module.fst", 1234);
+  const out = await client.verifyFile("/tmp/project/Module.fst", 1234);
 
-  assert.equal(out.file, "/tmp/Module.fst");
-  assert.equal(out.errors, 1);
-  assert.equal(out.warnings, 1);
-  assert.deepEqual(out.status, ["started", "ok"]);
+  assert.equal(out.file, "/tmp/project/Module.fst");
+  assert.equal(out.command, "make verify Module.fst");
+  assert.equal(out.cwd, "/tmp/workspace");
+  assert.equal(out.success, true);
   assert.equal(out.timedOut, false);
-  assert.equal(out.diagnostics.length, 2);
-  assert.deepEqual(calls, [{ position: { line: 1, character: 5 }, lax: false }]);
+  assert.equal(out.exitCode, 0);
+  assert.equal(out.signal, null);
+  assert.equal(out.stdout, "verified\n");
+  assert.equal(out.stderr, "");
+  assert.deepEqual(calls, [["Module.fst", 1234]]);
 });
 
 test("verifyDefinition delegates to verifyRange scoped to resolved definition", async () => {
@@ -761,7 +758,7 @@ test(
     }
   };
 
-  const fileOut = await server.callTool("fstar_check_file", {
+  const fileOut = await server.callTool("fstar_verify_file", {
     file_path: "A.fst",
     timeout_ms: 123
   });
