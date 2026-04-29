@@ -52,7 +52,7 @@ const TOOL_SPECS = [
     execute: (lsp, args) => lsp.listDefinitions(args.file_path, args.timeout_ms ?? 30000)
   },
   {
-    name: "verify_range",
+    name: "fstar_verify_range",
     description: "Verify a line range: lax to start_line, then verify through end_line.",
     inputSchema: {
       type: "object",

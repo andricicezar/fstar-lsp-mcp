@@ -41,7 +41,7 @@ async function stopLspClient(client) {
 async function runVerifyRangeToolOnFixture(startLine, endLine, timeoutMs = 90000) {
   const server = new FstarMcpServer();
   try {
-    return await server.callTool("verify_range", {
+    return await server.callTool("fstar_verify_range", {
       file_path: VERIFY_RANGE_FIXTURE_PATH,
       start_line: startLine,
       end_line: endLine,
@@ -338,7 +338,7 @@ test("verifyRange validates line bounds", async () => {
 });
 
 test(
-  "verify_range tool succeeds for TestVerifyRange.fst on range 4:4",
+  "fstar_verify_range tool succeeds for TestVerifyRange.fst on range 4:4",
   { skip: !HAS_FSTAR_EXE, timeout: 180000 },
   async () => {
     const out = await runVerifyRangeToolOnFixture(4, 4);
@@ -353,7 +353,7 @@ test(
 );
 
 test(
-  "verify_range tool fails for TestVerifyRange.fst on range 3:3",
+  "fstar_verify_range tool fails for TestVerifyRange.fst on range 3:3",
   { skip: !HAS_FSTAR_EXE, timeout: 180000 },
   async () => {
     const out = await runVerifyRangeToolOnFixture(3, 3);
@@ -367,7 +367,7 @@ test(
 );
 
 test(
-  "verify_range tool fails for TestVerifyRange.fst on range 4:5",
+  "fstar_verify_range tool fails for TestVerifyRange.fst on range 4:5",
   { skip: !HAS_FSTAR_EXE, timeout: 180000 },
   async () => {
     const out = await runVerifyRangeToolOnFixture(4, 5);
@@ -380,7 +380,7 @@ test(
   }
 );
 
-test("callTool routes file, definition, list_definitions and verify_range tools", async () => {
+test("callTool routes file, definition, list_definitions and fstar_verify_range tools", async () => {
   const server = Object.create(FstarMcpServer.prototype);
   const seen = {};
   server.lsp = {
@@ -424,7 +424,7 @@ test("callTool routes file, definition, list_definitions and verify_range tools"
     file_path: "Defs.fst",
     timeout_ms: 654
   });
-  const rangeOut = await server.callTool("verify_range", {
+  const rangeOut = await server.callTool("fstar_verify_range", {
     file_path: "C.fst",
     start_line: 2,
     end_line: 9,

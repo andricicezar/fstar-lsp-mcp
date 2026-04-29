@@ -16,7 +16,7 @@ Use these prompt templates when working on F* with MCP (`fstar-lsp`).
 
 ## Verify a line range
 
-`Use MCP server fstar-lsp and run verify_range on /absolute/path/Module.fst with start_line N and end_line M. Report range diagnostics and timeout status.`
+`Use MCP server fstar-lsp and run fstar_verify_range on /absolute/path/Module.fst with start_line N and end_line M. Report range diagnostics and timeout status.`
 
 ## Diagnose one failing location
 

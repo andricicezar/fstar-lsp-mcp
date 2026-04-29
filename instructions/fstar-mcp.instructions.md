@@ -7,7 +7,7 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 - `fstar_check_file`
 - `fstar_check_definition`
 - `fstar_list_definitions`
-- `verify_range`
+- `fstar_verify_range`
 - `fstar_diagnostics`
 - `fstar_hover`
 - `fstar_definition`
@@ -18,9 +18,9 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 2. Use `fstar_list_definitions` to discover definitions and their line ranges.
 3. If errors exist, use `fstar_diagnostics` to collect full diagnostics.
 4. For focused proof iteration, use `fstar_check_definition` with a line inside the target definition.
-5. For focused line-window checks, use `verify_range` with `start_line` and `end_line`.
+5. For focused line-window checks, use `fstar_verify_range` with `start_line` and `end_line`.
 6. Use `fstar_hover` and `fstar_definition` to inspect symbols near failing locations.
-7. After edits, rerun `fstar_check_file`, `fstar_check_definition`, or `verify_range` as appropriate.
+7. After edits, rerun `fstar_check_file`, `fstar_check_definition`, or `fstar_verify_range` as appropriate.
 
 ## Definition-scoped verification (`fstar_check_definition`)
 
@@ -31,14 +31,14 @@ Use this tool to verify one top-level definition without verifying later definit
 - Behavior: first lax-checks up to the start of the containing definition, then strictly verifies through the end of that definition.
 - Typical use: `Use MCP server fstar-lsp and run fstar_check_definition on /absolute/path/Module.fst at line N character C.`
 
-## Line-range verification (`verify_range`)
+## Line-range verification (`fstar_verify_range`)
 
 Use this tool to verify a specific inclusive line range without verifying the full file.
 
 - Inputs: `file_path`, `start_line`, `end_line`, optional `timeout_ms`
 - Lines are 1-based and inclusive.
 - Behavior: first lax-checks to `start_line`, then strictly verifies through `end_line`.
-- Typical use: `Use MCP server fstar-lsp and run verify_range on /absolute/path/Module.fst from start_line N to end_line M.`
+- Typical use: `Use MCP server fstar-lsp and run fstar_verify_range on /absolute/path/Module.fst from start_line N to end_line M.`
 
 ## List definitions (`fstar_list_definitions`)
 
@@ -51,7 +51,7 @@ Use this tool to list top-level definitions in a file.
 ## Conventions
 
 - Prefer absolute file paths when possible.
-- Treat line/character inputs as 1-based for MCP hover/definition/check_definition tools, and line inputs as 1-based for `verify_range`.
+- Treat line/character inputs as 1-based for MCP hover/definition/check_definition tools, and line inputs as 1-based for `fstar_verify_range`.
 - Report diagnostics with file, line, character, and full message.
 - If verification times out, report timeout explicitly and continue with available diagnostics.
 
