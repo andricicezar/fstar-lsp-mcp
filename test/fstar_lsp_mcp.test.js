@@ -242,13 +242,67 @@ test("verifyDefinition marks timedOut when strict phase times out", async () => 
   assert.equal(out.timedOut, true);
 });
 
+test("outlineFile returns symbols from documentSymbol endpoint", async () => {
+  const client = Object.create(FstarLspClient.prototype);
+  client.ensureInitialized = async () => {};
+  client.syncDocument = () => ({
+    absPath: "/tmp/Module.fst",
+    uri: "file:///tmp/Module.fst",
+    text: "module Module\nlet a = 1\n"
+  });
+  client.request = async (method) => {
+    assert.equal(method, "textDocument/documentSymbol");
+    return [{ name: "Module", range: range(0, 0, 1, 0), children: [{ name: "let a", range: range(1, 0, 1, 9) }] }];
+  };
+
+  const out = await client.outlineFile("/tmp/Module.fst", 5000);
+
+  assert.deepEqual(out, { outline: "2-2: let a = 1" });
+});
+
+test("outlineFile falls back to Emacs-style outline regex", async () => {
+  const client = Object.create(FstarLspClient.prototype);
+  client.ensureInitialized = async () => {};
+  client.syncDocument = () => ({
+    absPath: "/tmp/Module.fst",
+    uri: "file:///tmp/Module.fst",
+    text: "module Module\n\nprivate let rec a = assert True\ntype t = int\n"
+  });
+  client.request = async () => {
+    throw new Error("documentSymbol unavailable");
+  };
+
+  const out = await client.outlineFile("/tmp/Module.fst", 5000);
+
+  assert.deepEqual(out, {
+    outline: "1-1: module Module\n 3-3: private let rec a = assert True\n 4-4: type t = int"
+  });
+});
+
+test("outlineFile fallback does not parse comments out (Emacs parity)", async () => {
+  const client = Object.create(FstarLspClient.prototype);
+  client.ensureInitialized = async () => {};
+  client.syncDocument = () => ({
+    absPath: "/tmp/Module.fst",
+    uri: "file:///tmp/Module.fst",
+    text: "(*\nlet commented = 0\n*)\nlet real = 1\n"
+  });
+  client.request = async () => {
+    throw new Error("documentSymbol unavailable");
+  };
+
+  const out = await client.outlineFile("/tmp/Module.fst", 5000);
+
+  assert.deepEqual(out, { outline: "2-2: let commented = 0\n 4-4: let real = 1" });
+});
+
 test("listDefinitions returns top-level definitions from document symbols", async () => {
   const client = Object.create(FstarLspClient.prototype);
   client.ensureInitialized = async () => {};
-  client.syncScopedVerificationDocument = async () => ({
+  client.syncDocument = () => ({
     absPath: "/tmp/Module.fst",
     uri: "file:///tmp/Module.fst",
-    text: "module Module\nlet a = 1\nlet b = 2"
+    text: "module Module\nlet a = 1\nlet b = 2\n"
   });
   client.request = async (method) => {
     assert.equal(method, "textDocument/documentSymbol");
@@ -264,11 +318,11 @@ test("listDefinitions returns top-level definitions from document symbols", asyn
     ];
   };
   client.extractDefinitionsFromDocumentSymbols = FstarLspClient.prototype.extractDefinitionsFromDocumentSymbols;
-  client.extractDefinitionsFromText = FstarLspClient.prototype.extractDefinitionsFromText;
 
   const out = await client.listDefinitions("/tmp/Module.fst", 5000);
 
   assert.equal(out.file, "/tmp/Module.fst");
+  assert.equal(out.source, "documentSymbol");
   assert.deepEqual(
     out.definitions.map((d) => ({ name: d.name, startLine: d.startLine, endLine: d.endLine, resolver: d.resolver })),
     [
@@ -278,10 +332,10 @@ test("listDefinitions returns top-level definitions from document symbols", asyn
   );
 });
 
-test("listDefinitions falls back to text parsing when symbols are unavailable", async () => {
+test("listDefinitions uses outline fallback results when documentSymbol is unavailable", async () => {
   const client = Object.create(FstarLspClient.prototype);
   client.ensureInitialized = async () => {};
-  client.syncScopedVerificationDocument = async () => ({
+  client.syncDocument = () => ({
     absPath: "/tmp/Module.fst",
     uri: "file:///tmp/Module.fst",
     text: "module Module\n\nlet a = assert True\nlet b = assert False\n"
@@ -290,16 +344,17 @@ test("listDefinitions falls back to text parsing when symbols are unavailable", 
     throw new Error("documentSymbol unavailable");
   };
   client.extractDefinitionsFromDocumentSymbols = FstarLspClient.prototype.extractDefinitionsFromDocumentSymbols;
-  client.extractDefinitionsFromText = FstarLspClient.prototype.extractDefinitionsFromText;
 
   const out = await client.listDefinitions("/tmp/Module.fst", 5000);
 
   assert.equal(out.file, "/tmp/Module.fst");
+  assert.equal(out.source, "emacsOutlineRegex");
   assert.deepEqual(
     out.definitions.map((d) => ({ name: d.name, startLine: d.startLine, endLine: d.endLine, resolver: d.resolver })),
     [
-      { name: "let a = assert True", startLine: 3, endLine: 3, resolver: "fallback" },
-      { name: "let b = assert False", startLine: 4, endLine: 5, resolver: "fallback" }
+      { name: "module Module", startLine: 1, endLine: 1, resolver: "documentSymbol" },
+      { name: "let a = assert True", startLine: 3, endLine: 3, resolver: "documentSymbol" },
+      { name: "let b = assert False", startLine: 4, endLine: 4, resolver: "documentSymbol" }
     ]
   );
 });
@@ -621,7 +676,7 @@ test(
 );
 
 test(
-  "callTool routes file, definition, list_definitions, definition_body, symbol_info and fstar_verify_range tools",
+  "callTool routes file, definition, outline, definition_body, symbol_info and fstar_verify_range tools",
   async () => {
   const server = Object.create(FstarMcpServer.prototype);
   const seen = {};
@@ -634,9 +689,9 @@ test(
       seen.definition = [filePath, line, character, timeoutMs];
       return { ok: "definition" };
     },
-    async listDefinitions(filePath, timeoutMs) {
-      seen.listDefinitions = [filePath, timeoutMs];
-      return { ok: "list_definitions" };
+    async outlineFile(filePath, timeoutMs) {
+      seen.outline = [filePath, timeoutMs];
+      return { ok: "outline" };
     },
     async getDefinitionBody(filePath, line, definitionName, definitionStartLine, character, timeoutMs) {
       seen.definitionBody = [filePath, line, definitionName, definitionStartLine, character, timeoutMs];
@@ -670,9 +725,9 @@ test(
     line: 7,
     timeout_ms: 456
   });
-  const listOut = await server.callTool("fstar_list_definitions", {
-    file_path: "Defs.fst",
-    timeout_ms: 654
+  const outlineOut = await server.callTool("fstar_outline_file", {
+    file_path: "Outline.fst",
+    timeout_ms: 321
   });
   const definitionBodyOut = await server.callTool("fstar_get_definition_body", {
     file_path: "Body.fst",
@@ -696,13 +751,13 @@ test(
 
   assert.deepEqual(seen.file, ["A.fst", 123]);
   assert.deepEqual(seen.definition, ["B.fst", 7, 1, 456]);
-  assert.deepEqual(seen.listDefinitions, ["Defs.fst", 654]);
+  assert.deepEqual(seen.outline, ["Outline.fst", 321]);
   assert.deepEqual(seen.definitionBody, ["Body.fst", 11, null, null, 2, 765]);
   assert.deepEqual(seen.range, ["C.fst", 2, 9, 789]);
   assert.deepEqual(seen.symbolInfo, ["D.fst", "let foo", "bar", 10, 987]);
   assert.deepEqual(fileOut, { ok: "file" });
   assert.deepEqual(defOut, { ok: "definition" });
-  assert.deepEqual(listOut, { ok: "list_definitions" });
+  assert.deepEqual(outlineOut, { ok: "outline" });
   assert.deepEqual(definitionBodyOut, { ok: "definition_body" });
   assert.deepEqual(rangeOut, { ok: "range" });
   assert.deepEqual(symbolInfoOut, { ok: "symbol_info" });

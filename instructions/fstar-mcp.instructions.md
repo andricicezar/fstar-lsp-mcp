@@ -6,7 +6,7 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 
 - `fstar_check_file`
 - `fstar_check_definition`
-- `fstar_list_definitions`
+- `fstar_outline_file`
 - `fstar_get_definition_body`
 - `fstar_verify_range`
 - `fstar_diagnostics`
@@ -17,7 +17,7 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 ## Default workflow
 
 1. Run `fstar_check_file` first on the target file.
-2. Use `fstar_list_definitions` to discover definitions and their line ranges.
+2. Use `fstar_outline_file` to retrieve the outline from the LSP API.
 3. Use `fstar_get_definition_body` when you need the exact body text for a definition.
 4. If errors exist, use `fstar_diagnostics` to collect full diagnostics.
 5. For focused proof iteration, use `fstar_check_definition` with a line inside the target definition.
@@ -44,13 +44,13 @@ Use this tool to verify a specific inclusive line range without verifying the fu
 - Behavior: first lax-checks to `start_line`, then strictly verifies through `end_line`.
 - Typical use: `Use MCP server fstar-lsp and run fstar_verify_range on /absolute/path/Module.fst from start_line N to end_line M.`
 
-## List definitions (`fstar_list_definitions`)
+## File outline (`fstar_outline_file`)
 
-Use this tool to list top-level definitions in a file.
+Use this tool to request an outline of a file from the LSP API.
 
 - Inputs: `file_path`, optional `timeout_ms`
-- Output: definition `name` with `startLine` and `endLine` (and start/end characters).
-- Typical use: `Use MCP server fstar-lsp and run fstar_list_definitions on /absolute/path/Module.fst.`
+- Output: `outline` as a single string with one `startLine-endLine: first line` entry per line.
+- Typical use: `Use MCP server fstar-lsp and run fstar_outline_file on /absolute/path/Module.fst.`
 
 ## Get definition body (`fstar_get_definition_body`)
 

@@ -10,9 +10,9 @@ Use these prompt templates when working on F* with MCP (`fstar-lsp`).
 
 `Use MCP server fstar-lsp and run fstar_check_definition on /absolute/path/Module.fst at line N character C. Report the definition range and diagnostics.`
 
-## List definitions in a file
+## Get file outline
 
-`Use MCP server fstar-lsp and run fstar_list_definitions on /absolute/path/Module.fst. Return each definition name with its startLine and endLine.`
+`Use MCP server fstar-lsp and run fstar_outline_file on /absolute/path/Module.fst. Return the outline string with one start-end line entry per line.`
 
 ## Get one definition body
 

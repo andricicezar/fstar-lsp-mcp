@@ -39,17 +39,17 @@ const TOOL_SPECS = [
       lsp.verifyDefinition(args.file_path, args.line, args.character ?? 1, args.timeout_ms ?? 30000)
   },
   {
-    name: "fstar_list_definitions",
-    description: "List top-level definitions with their line ranges.",
+    name: "fstar_outline_file",
+    description: "Get a compact file outline from the LSP API as start-end line summaries.",
     inputSchema: {
       type: "object",
       properties: {
         file_path: { type: "string", description: "Absolute or relative path to an F* file." },
-        timeout_ms: { type: "integer", minimum: 1000, description: "Optional timeout for symbol query." }
+        timeout_ms: { type: "integer", minimum: 1000, description: "Optional timeout for outline query." }
       },
       required: ["file_path"]
     },
-    execute: (lsp, args) => lsp.listDefinitions(args.file_path, args.timeout_ms ?? 30000)
+    execute: (lsp, args) => lsp.outlineFile(args.file_path, args.timeout_ms ?? 30000)
   },
   {
     name: "fstar_get_definition_body",
