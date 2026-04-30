@@ -15,7 +15,10 @@ const TOOL_SPECS = [
     inputSchema: {
       type: "object",
       properties: {
-        file_path: { type: "string", description: "Absolute or relative path to an F* file." },
+        file_path: {
+          type: "string",
+          description: "Path to an F* file (prefer relative to workspace root; absolute paths are supported)."
+        },
         timeout_seconds: { type: "number", minimum: 1, description: "Optional timeout for verification." }
       },
       required: ["file_path"]
@@ -28,7 +31,10 @@ const TOOL_SPECS = [
     inputSchema: {
       type: "object",
       properties: {
-        file_path: { type: "string", description: "Absolute or relative path to an F* file." },
+        file_path: {
+          type: "string",
+          description: "Path to an F* file (prefer relative to workspace root; absolute paths are supported)."
+        },
         definition_name: {
           type: "string",
           description: "Name/text of the top-level definition to verify."
@@ -46,7 +52,10 @@ const TOOL_SPECS = [
     inputSchema: {
       type: "object",
       properties: {
-        file_path: { type: "string", description: "Absolute or relative path to an F* file." },
+        file_path: {
+          type: "string",
+          description: "Path to an F* file (prefer relative to workspace root; absolute paths are supported)."
+        },
         timeout_seconds: { type: "number", minimum: 1, description: "Optional timeout for outline query." }
       },
       required: ["file_path"]
@@ -59,7 +68,10 @@ const TOOL_SPECS = [
     inputSchema: {
       type: "object",
       properties: {
-        file_path: { type: "string", description: "Absolute or relative path to an F* file." },
+        file_path: {
+          type: "string",
+          description: "Path to an F* file (prefer relative to workspace root; absolute paths are supported)."
+        },
         start_line: {
           type: "integer",
           minimum: 1,
@@ -83,7 +95,10 @@ const TOOL_SPECS = [
     inputSchema: {
       type: "object",
       properties: {
-        file_path: { type: "string", description: "Absolute or relative path to an F* file." }
+        file_path: {
+          type: "string",
+          description: "Path to an F* file (prefer relative to workspace root; absolute paths are supported)."
+        }
       },
       required: ["file_path"]
     },
@@ -96,7 +111,10 @@ const TOOL_SPECS = [
     inputSchema: {
       type: "object",
       properties: {
-        file_path: { type: "string", description: "Absolute or relative path to an F* file." },
+        file_path: {
+          type: "string",
+          description: "Path to an F* file (prefer relative to workspace root; absolute paths are supported)."
+        },
         definition_name: { type: "string", description: "Name/text of the containing definition." },
         definition_start_line: {
           type: "integer",

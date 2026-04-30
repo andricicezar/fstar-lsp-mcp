@@ -12,27 +12,19 @@ It provides:
 - `fstar_outline_file`
 
 Check [tools.js](./tools.js) to see the API.
+Also check the instruction files in [instructions/](./instructions/) (start with `fstar-mcp.instructions.md`).
 
 ## Requirements
 
 - Node.js 18+
 - `fstar.exe` available in `PATH`
-
 ## Install
 
 From this repository:
 
 ```bash
 npm install
-npm run install:fstar-lsp-mcp
 ```
-
-The installer script does two things:
-
-1. Extends `~/.copilot/mcp-config.json` with an MCP server named `fstar-lsp`
-2. Copies `*.instructions.md` files from `./instructions/` to `~/.copilot/instructions`
-
-After installing, restart Copilot CLI (`/restart`) so config and instructions are reloaded.
 
 ## Integrate MCP into your F\* project
 
@@ -47,6 +39,8 @@ mcp:
         FSTAR_WORKSPACE_ROOT="$(CURDIR)" FSTAR_LSP_ARGS_FILE="$$ARGS_FILE" exec node "$(FSTAR_LSP_MCP_MAIN)"
 ```
 
+Next configure Copilot/Codex/Claude Code to run `make mcp` in the F* project folder.
+
 ## Run server manually
 
 ```bash
@@ -56,7 +50,6 @@ node main.js
 ## Maintenance scripts
 
 - `npm test` — run unit tests
-- `npm run install:fstar-lsp-mcp` — install/refresh Copilot MCP config and instruction files
 
 ## Project layout
 
@@ -68,4 +61,3 @@ node main.js
 - `lib/fstar-dependency-scan.js` — dependency snapshot caching helpers
 - `lib/fstar-document-parser.js` — F* document parsing helpers (outline/definitions/symbol ranges/lookup positions)
 - `lib/core-utils.js` — shared range/diagnostic/path helpers
-- `scripts/install-fstar-lsp-mcp.js` — installer

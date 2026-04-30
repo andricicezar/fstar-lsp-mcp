@@ -7,8 +7,7 @@
     "test": "test"
   },
   "scripts": {
-    "test": "node --test test/fstar_lsp_mcp.test.js",
-    "install:fstar-lsp-mcp": "node scripts/install-fstar-lsp-mcp.js"
+    "test": "node --test test/fstar_lsp_mcp.test.js"
   },
   "keywords": [],
   "author": "",
