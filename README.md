@@ -53,6 +53,17 @@ mcp:
 node main.js
 ```
 
+### Local upstream wiring
+
+By default, the MCP LSP driver now prefers a locally built upstream server at:
+
+`~/Work/projects/fstar-vscode-assistant/lspserver/out/main.js`
+
+You can override this with:
+
+- `FSTAR_VSCODE_ASSISTANT_ROOT` — root folder of the upstream clone
+- `FSTAR_VSCODE_ASSISTANT_LSP` — absolute path to a specific built `main.js`
+
 ## Maintenance scripts
 
 - `npm test` — run unit tests

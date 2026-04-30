@@ -11902,6 +11902,25 @@ var FStarConnection = class _FStarConnection {
       }
     });
   }
+  // Send a push request for incremental checking over one code segment.
+  async pushRequest(kind, code, position) {
+    return this.request({
+      query: "push",
+      args: {
+        kind,
+        code,
+        line: position[0],
+        column: position[1]
+      }
+    });
+  }
+  // Pop the last checked segment in incremental mode.
+  async popRequest() {
+    return this.request({
+      query: "pop",
+      args: {}
+    });
+  }
   // Look up information about an identifier in a given file.
   //
   // For more details, see:
@@ -11973,6 +11992,9 @@ var FStarConnection = class _FStarConnection {
     if (qid === this.fullBufferInProgress?.currentReq["query-id"]) {
       this.handleFBQResponse(r);
     } else {
+      if (r.kind !== "response") {
+        return;
+      }
       this.respond(qid, r);
     }
   }
@@ -12213,23 +12235,29 @@ function emptyResults(sourceText) {
     sourceText
   };
 }
-function invalidateResults(results, newDoc) {
-  const diffOff = findFirstDiffPos(results.sourceText, newDoc.getText());
-  if (!diffOff) return;
-  const diffPos = newDoc.positionAt(diffOff);
-  if (results.invalidAfter && posLe(results.invalidAfter, diffPos)) return;
-  results.invalidAfter = diffPos;
-  for (const frag of results.fragments) {
-    if (!posLe(mkPosition(frag.range.end), diffPos)) {
-      frag.invalidatedThroughEdits = true;
-    }
-  }
-}
-function findFirstDiffPos(a, b) {
-  let i = 0;
-  while (i < a.length && i < b.length && a[i] === b[i]) i++;
-  return i === a.length && i === b.length ? void 0 : i;
-}
+var TOP_LEVEL_HEADERS = [
+  "let rec",
+  "let",
+  "module",
+  "open",
+  "include",
+  "friend",
+  "val",
+  "assume",
+  "exception",
+  "effect",
+  "new_effect",
+  "sub_effect",
+  "new_effect_for_free",
+  "layered_effect",
+  "kind",
+  "type",
+  "class",
+  "instance"
+];
+var TOP_LEVEL_REGEX = new RegExp(
+  `^\\s*(?:${[...TOP_LEVEL_HEADERS].sort((a, b) => b.length - a.length).map((h) => h.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")).join("|")})\\b`
+);
 var DocumentProcess = class {
   constructor(currentDoc, fstarConfig, documentState, lax, fstar) {
     this.currentDoc = currentDoc;
@@ -12258,29 +12286,32 @@ var DocumentProcess = class {
   // currentDoc is always the current editor document (it is updated in place!)
   pendingChange = false;
   lastDocumentSentToFStar;
+  queuedTask = Promise.resolve();
+  taskRevision = 0;
+  needsReset = false;
+  incrementalSegments = [];
   dispose() {
     this.fstar.close();
     this.changeDispatcher.cancel();
   }
   changeDispatcher = new Debouncer(200, () => {
     if (!this.pendingChange) return;
-    this.validateFStarDocument(this.lax ? "lax" : "cache");
+    if (this.lax) {
+      this.validateFStarDocument("lax");
+    }
   });
   changeDoc(newDoc) {
     this.currentDoc = newDoc;
     this.pendingChange = true;
+    this.taskRevision += 1;
+    this.needsReset = true;
+    this.incrementalSegments = [];
+    this.startedProcessingToPosition = void 0;
+    this.results = emptyResults(newDoc.getText());
+    this.newResults = void 0;
     this.changeDispatcher.fire();
-    const diffOff = findFirstDiffPos(this.currentDoc.getText(), this.lastDocumentSentToFStar);
-    if (diffOff) {
-      const diffPos = this.currentDoc.positionAt(diffOff);
-      this.fstar.cancelFBQ(posAsFStarPos(diffPos));
-      if (this.startedProcessingToPosition && posLe(diffPos, this.startedProcessingToPosition)) {
-        this.startedProcessingToPosition = diffPos;
-      }
-    }
-    invalidateResults(this.results, newDoc);
-    if (this.newResults) invalidateResults(this.newResults, newDoc);
     this.documentState.sendStatus();
+    this.documentState.sendDiags();
   }
   // Lookup the proof state table for the line at the cursor
   findIdeProofStateAtLine(position) {
@@ -12293,14 +12324,187 @@ var DocumentProcess = class {
       this.lastDocumentSentToFStar = this.currentDoc.getText();
     }
   }
-  // Send a FullBufferQuery to validate the given document.
+  enqueueIncrementalRequest(mode, position, forceReset = false) {
+    const revision = this.taskRevision;
+    this.queuedTask = this.queuedTask.then(() => this.runIncrementalRequest(revision, mode, position, forceReset)).catch((err) => console.error(`Incremental check request failed: ${String(err)}`));
+  }
+  normalizePosition(position) {
+    const text = this.currentDoc.getText();
+    const lines = text.split(/\r?\n/);
+    const safeLine = Math.max(0, Math.min(position.line, Math.max(0, lines.length - 1)));
+    const safeCharacter = Math.max(0, Math.min(position.character, (lines[safeLine] || "").length));
+    return { line: safeLine, character: safeCharacter };
+  }
+  computeIncrementalBlocks() {
+    const text = this.currentDoc.getText();
+    const lines = text.split(/\r?\n/);
+    if (lines.length === 0) return [];
+    const starts = [0];
+    for (let line = 1; line < lines.length; line += 1) {
+      if (TOP_LEVEL_REGEX.test(lines[line] || "")) starts.push(line);
+    }
+    const uniqueStarts = [...new Set(starts)].sort((a, b) => a - b);
+    const blocks = [];
+    for (let i = 0; i < uniqueStarts.length; i += 1) {
+      const startLine = uniqueStarts[i];
+      const endLine = i + 1 < uniqueStarts.length ? Math.max(startLine, uniqueStarts[i + 1] - 1) : Math.max(0, lines.length - 1);
+      const start = { line: startLine, character: 0 };
+      const end = { line: endLine, character: (lines[endLine] || "").length };
+      const startOffset = this.currentDoc.offsetAt(start);
+      const endOffset = endLine + 1 < lines.length ? this.currentDoc.offsetAt({ line: endLine + 1, character: 0 }) : text.length;
+      const code = text.slice(startOffset, endOffset);
+      blocks.push({
+        index: i,
+        start,
+        end,
+        range: {
+          fname: this.filePath,
+          beg: [start.line + 1, start.character],
+          end: [end.line + 1, end.character]
+        },
+        code
+      });
+    }
+    return blocks;
+  }
+  findBlockIndexForPosition(blocks, rawPosition) {
+    if (blocks.length === 0) return -1;
+    const position = this.normalizePosition(rawPosition);
+    for (let i = 0; i < blocks.length; i += 1) {
+      const block = blocks[i];
+      if (posLe(block.start, position) && posLe(position, block.end)) return i;
+      if (posLe(position, block.start)) return Math.max(0, i - 1);
+    }
+    return blocks.length - 1;
+  }
+  updateResultsFromSegments() {
+    const next = emptyResults(this.currentDoc.getText());
+    next.fragments = this.incrementalSegments.map((segment) => ({
+      range: segment.block.range,
+      ok: segment.ok,
+      lax: segment.mode === "lax",
+      invalidatedThroughEdits: false
+    }));
+    next.diagnostics = this.incrementalSegments.flatMap((segment) => segment.diagnostics);
+    this.results = next;
+  }
+  async diagnosticsFromPushResponse(response, fallbackRange) {
+    if (Array.isArray(response.response)) {
+      return Promise.all(response.response.map((diag) => this.ideDiagAsDiag(diag)));
+    }
+    if (response.status === "failure" && typeof response.response === "string") {
+      return [{
+        message: response.response,
+        severity: import_vscode_languageserver.DiagnosticSeverity.Error,
+        source: "F*",
+        range: fstarRangeAsRange(fallbackRange)
+      }];
+    }
+    return [];
+  }
+  async popToSize(size) {
+    while (this.incrementalSegments.length > size) {
+      const popResponse = await this.fstar.popRequest();
+      if (popResponse.status !== "success") {
+        this.incrementalSegments = [];
+        break;
+      }
+      this.incrementalSegments.pop();
+    }
+  }
+  async resetIncrementalState() {
+    await this.popToSize(0);
+    this.incrementalSegments = [];
+    this.startedProcessingToPosition = void 0;
+    this.updateResultsFromSegments();
+    await this.fstar.vfsAddRequest(this.filePath, this.currentDoc.getText());
+    this.needsReset = false;
+  }
+  async pushBlock(block, mode) {
+    const response = await this.fstar.pushRequest(mode, block.code, posAsFStarPos(block.start));
+    const diagnostics = await this.diagnosticsFromPushResponse(response, block.range);
+    return {
+      block,
+      mode,
+      ok: response.status === "success",
+      diagnostics
+    };
+  }
+  async runIncrementalRequest(revision, mode, position, forceReset = false) {
+    if (process.env.FSTAR_DEBUG_INCREMENTAL) {
+      console.error(`[incremental] run start mode=${mode} rev=${revision} currentRev=${this.taskRevision} pos=${JSON.stringify(position)}`);
+    }
+    if (revision !== this.taskRevision) return;
+    if (forceReset) this.needsReset = true;
+    if (this.needsReset) {
+      await this.resetIncrementalState();
+      if (revision !== this.taskRevision) return;
+    }
+    const blocks = this.computeIncrementalBlocks();
+    if (blocks.length === 0) {
+      this.incrementalSegments = [];
+      this.startedProcessingToPosition = void 0;
+      this.updateResultsFromSegments();
+      this.documentState.sendStatus();
+      this.documentState.sendDiags();
+      return;
+    }
+    const targetPosition = position ? this.normalizePosition(position) : blocks[blocks.length - 1].end;
+    const targetIndex = this.findBlockIndexForPosition(blocks, targetPosition);
+    if (process.env.FSTAR_DEBUG_INCREMENTAL) {
+      console.error(`[incremental] blocks=${blocks.length} targetIndex=${targetIndex} currentSegments=${this.incrementalSegments.length}`);
+    }
+    if (targetIndex < 0) {
+      await this.popToSize(0);
+      this.startedProcessingToPosition = void 0;
+      this.updateResultsFromSegments();
+      this.documentState.sendStatus();
+      this.documentState.sendDiags();
+      return;
+    }
+    const desiredSize = targetIndex + 1;
+    if (this.incrementalSegments.length > desiredSize) {
+      await this.popToSize(desiredSize);
+    }
+    if (mode === "full" && this.incrementalSegments.length === desiredSize && desiredSize > 0 && this.incrementalSegments[desiredSize - 1].mode === "lax") {
+      await this.popToSize(desiredSize - 1);
+    }
+    this.startedProcessingToPosition = blocks[targetIndex].end;
+    this.updateResultsFromSegments();
+    this.documentState.sendStatus();
+    for (let i = this.incrementalSegments.length; i <= targetIndex; i += 1) {
+      if (revision !== this.taskRevision) return;
+      const block = blocks[i];
+      if (process.env.FSTAR_DEBUG_INCREMENTAL) {
+        console.error(`[incremental] push block=${i} mode=${mode} start=${JSON.stringify(block.start)} end=${JSON.stringify(block.end)}`);
+      }
+      const pushed = await this.pushBlock(block, mode);
+      if (revision !== this.taskRevision) return;
+      this.incrementalSegments.push(pushed);
+      if (process.env.FSTAR_DEBUG_INCREMENTAL) {
+        console.error(`[incremental] push result block=${i} ok=${pushed.ok} diags=${pushed.diagnostics.length}`);
+      }
+      this.updateResultsFromSegments();
+      this.documentState.sendStatus();
+      this.documentState.sendDiags();
+      if (!pushed.ok) break;
+    }
+    this.startedProcessingToPosition = void 0;
+    this.updateResultsFromSegments();
+    this.documentState.sendStatus();
+    this.documentState.sendDiags();
+  }
+  // Validate the document using incremental push/pop checks.
   validateFStarDocument(kind) {
     this.applyPendingChange();
-    this.fstar.fullBufferRequest(this.currentDoc.getText(), kind, false);
+    const mode = kind === "lax" ? "lax" : "full";
+    const end = this.currentDoc.positionAt(this.currentDoc.getText().length);
+    this.enqueueIncrementalRequest(mode, end, kind === "reload-deps");
   }
   validateFStarDocumentToPosition(kind, position) {
     this.applyPendingChange();
-    this.fstar.partialBufferRequest(this.currentDoc.getText(), kind, posAsFStarPos(position));
+    const mode = kind === "lax-to-position" ? "lax" : "full";
+    this.enqueueIncrementalRequest(mode, position);
   }
   // Find the word at the given position in the given document
   // (used to find the symbol under the cursor)

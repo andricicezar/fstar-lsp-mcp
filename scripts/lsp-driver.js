@@ -1,4 +1,5 @@
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const { spawn } = require("child_process");
 
@@ -14,7 +15,16 @@ function findLspServerScript(dir) {
 }
 
 const lspDir = path.dirname(__filename);
-const serverScript = findLspServerScript(lspDir);
+const localAssistantRoot =
+  process.env.FSTAR_VSCODE_ASSISTANT_ROOT ||
+  path.join(os.homedir(), "Work", "projects", "fstar-vscode-assistant");
+const localAssistantScript = path.join(localAssistantRoot, "lspserver", "out", "main.js");
+const serverScript =
+  process.env.FSTAR_VSCODE_ASSISTANT_LSP ||
+  (fs.existsSync(localAssistantScript) ? localAssistantScript : findLspServerScript(lspDir));
+if (process.env.FSTAR_LSP_DRIVER_DEBUG) {
+  process.stderr.write(`lsp-driver serverScript=${serverScript}\n`);
+}
 
 const child = spawn(process.execPath, [serverScript, "--stdio"], {
   stdio: ["pipe", "pipe", "pipe"]

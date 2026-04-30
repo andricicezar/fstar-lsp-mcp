@@ -54,6 +54,19 @@ async function runVerifyRangeToolOnFixture(startLine, endLine, timeoutSeconds = 
   }
 }
 
+async function runVerifyDefinitionToolOnFixture(definitionName, timeoutSeconds = 90) {
+  const server = new FstarMcpServer();
+  try {
+    return await server.callTool("fstar_verify_definition", {
+      file_path: VERIFY_RANGE_FIXTURE_PATH,
+      definition_name: definitionName,
+      timeout_seconds: timeoutSeconds
+    });
+  } finally {
+    await stopLspClient(server.lsp);
+  }
+}
+
 async function runSymbolInfoToolOnFixture(
   definitionName,
   symbolName,
@@ -755,6 +768,36 @@ test(
     assert.equal(out.timedOut, false);
     assert.equal(out.laxPrefixTimedOut, false);
     assert.ok(out.errors > 0 || out.status.includes("failed"));
+  }
+);
+
+test(
+  "fstar_verify_definition tool succeeds for TestVerifyRange.fst definition y",
+  { skip: !HAS_FSTAR_EXE, timeout: 180000 },
+  async () => {
+    const out = await runVerifyDefinitionToolOnFixture("y");
+    assert.equal(out.file, VERIFY_RANGE_FIXTURE_PATH);
+    assert.equal(out.definition.startLine, 4);
+    assert.equal(out.definition.endLine, 4);
+    assert.equal(out.timedOut, false);
+    assert.equal(out.laxPrefixTimedOut, false);
+    assert.equal(out.errors, 0);
+    assert.equal(out.warnings, 0);
+  }
+);
+
+test(
+  "fstar_verify_definition tool succeeds for TestVerifyRange.fst definition z",
+  { skip: !HAS_FSTAR_EXE, timeout: 180000 },
+  async () => {
+    const out = await runVerifyDefinitionToolOnFixture("z");
+    assert.equal(out.file, VERIFY_RANGE_FIXTURE_PATH);
+    assert.equal(out.definition.startLine, 8);
+    assert.equal(out.definition.endLine, 9);
+    assert.equal(out.timedOut, false);
+    assert.equal(out.laxPrefixTimedOut, false);
+    assert.equal(out.errors, 0);
+    assert.equal(out.warnings, 0);
   }
 );
 

@@ -102,28 +102,42 @@ function main() {
     writeJson(packageJsonPath, packageJson);
   }
 
-  const repoUrl = packageJson.config.fstarVscodeAssistantRepo;
-  const repoRef = args.ref || packageJson.config.fstarVscodeAssistantRef;
+  const localRepoPath =
+    process.env.FSTAR_VSCODE_ASSISTANT_LOCAL_REPO ||
+    path.join(os.homedir(), "Work", "projects", "fstar-vscode-assistant");
+  const localRepoAvailable = fs.existsSync(path.join(localRepoPath, ".git"));
+  const localRefOverride = args.ref || process.env.FSTAR_VSCODE_ASSISTANT_LOCAL_REF || null;
+  const useLocalWorkingTree = localRepoAvailable && localRefOverride === null;
+
+  const repoUrl = useLocalWorkingTree
+    ? localRepoPath
+    : localRepoAvailable
+      ? localRepoPath
+      : packageJson.config.fstarVscodeAssistantRepo;
+  const repoRef = useLocalWorkingTree ? null : localRefOverride || packageJson.config.fstarVscodeAssistantRef;
+  const repoDisplayRef = useLocalWorkingTree ? "working-tree" : repoRef;
   const outputFile = packageJson.config.fstarLspOutputFile;
-  if (!repoUrl || !repoRef || !outputFile) {
+  if (!repoUrl || !outputFile || (!useLocalWorkingTree && !repoRef)) {
     throw new Error("Missing required package.json config (repo/ref/output file)");
   }
 
   const outputPath = path.join(projectRoot, outputFile);
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "fstar-lsp-sync-"));
-  const upstreamDir = path.join(tempDir, "upstream");
+  const tempDir = useLocalWorkingTree ? null : fs.mkdtempSync(path.join(os.tmpdir(), "fstar-lsp-sync-"));
+  const upstreamDir = useLocalWorkingTree ? localRepoPath : path.join(tempDir, "upstream");
 
   try {
-    fs.mkdirSync(upstreamDir, { recursive: true });
-    run("git", ["init"], upstreamDir);
-    run("git", ["remote", "add", "origin", repoUrl], upstreamDir);
-    run("git", ["fetch", "--depth", "1", "origin", repoRef], upstreamDir);
-    run("git", ["checkout", "--detach", "FETCH_HEAD"], upstreamDir);
+    if (!useLocalWorkingTree) {
+      fs.mkdirSync(upstreamDir, { recursive: true });
+      run("git", ["init"], upstreamDir);
+      run("git", ["remote", "add", "origin", repoUrl], upstreamDir);
+      run("git", ["fetch", "--depth", "1", "origin", repoRef], upstreamDir);
+      run("git", ["checkout", "--detach", "FETCH_HEAD"], upstreamDir);
+    }
 
     const lspserverDir = path.join(upstreamDir, "lspserver");
     const esbuildVersion = getEsbuildVersion(upstreamDir);
 
-    run("npm", ["ci", "--omit=dev"], lspserverDir);
+    run("npm", ["ci", "--omit=dev", "--ignore-scripts"], lspserverDir);
     run("npm", ["install", "--omit=dev", "--no-save", `esbuild@${esbuildVersion}`], lspserverDir);
     run("npm", ["run", "compile"], lspserverDir);
 
@@ -137,10 +151,12 @@ function main() {
       console.log("fstar-language-server bundle matches pinned upstream source.");
     } else {
       fs.copyFileSync(generatedPath, outputPath);
-      console.log(`Updated ${outputPath} from ${repoUrl}@${repoRef}`);
+      console.log(`Updated ${outputPath} from ${repoUrl}@${repoDisplayRef}`);
     }
   } finally {
-    fs.rmSync(tempDir, { recursive: true, force: true });
+    if (!useLocalWorkingTree) {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
   }
 }
 
