@@ -4,7 +4,7 @@ const { Server } = require("@modelcontextprotocol/sdk/server/index.js");
 const { StdioServerTransport } = require("@modelcontextprotocol/sdk/server/stdio.js");
 const { CallToolRequestSchema, ListToolsRequestSchema } = require("@modelcontextprotocol/sdk/types.js");
 
-const { FstarToolService: FstarLspClient } = require("./lib/tool-service.js");
+const { FstarToolService } = require("./lib/tool-service.js");
 const { createFstarToolRegistry } = require("./tools.js");
 const {
   comparePosition,
@@ -17,8 +17,9 @@ const {
 
 class FstarMcpServer {
   constructor() {
-    this.lsp = new FstarLspClient();
-    this.toolRegistry = createFstarToolRegistry(this.lsp);
+    this.toolService = new FstarToolService();
+    this.lsp = this.toolService;
+    this.toolRegistry = createFstarToolRegistry(this.toolService);
     this.tools = this.toolRegistry.tools;
 
     this.server = new Server(
@@ -47,8 +48,14 @@ class FstarMcpServer {
   }
 
   ensureToolRegistry() {
+    if (!this.toolService) {
+      this.toolService = this.lsp || new FstarToolService();
+    }
+    if (!this.lsp) {
+      this.lsp = this.toolService;
+    }
     if (!this.toolRegistry) {
-      this.toolRegistry = createFstarToolRegistry(this.lsp);
+      this.toolRegistry = createFstarToolRegistry(this.toolService);
       this.tools = this.toolRegistry.tools;
     }
     return this.toolRegistry;
@@ -71,7 +78,8 @@ async function main() {
 }
 
 module.exports = {
-  FstarLspClient,
+  FstarToolService,
+  FstarLspClient: FstarToolService,
   FstarMcpServer,
   __test: {
     comparePosition,

@@ -66,6 +66,6 @@ node main.js
 - `lib/fstar-ide-client.js` — low-level `fstar.exe --ide` transport/state/cache sync
 - `lib/fstar-config.js` — centralized environment/config parsing
 - `lib/fstar-dependency-scan.js` — dependency snapshot caching helpers
-- `lib/fstar-outline-parser.js` — outline extraction helpers
+- `lib/fstar-document-parser.js` — F* document parsing helpers (outline/definitions/symbol ranges/lookup positions)
 - `lib/core-utils.js` — shared range/diagnostic/path helpers
 - `scripts/install-fstar-lsp-mcp.js` — installer
