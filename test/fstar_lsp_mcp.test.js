@@ -166,6 +166,9 @@ test("verifyDefinition delegates to verifyRange scoped to resolved definition", 
   client.verifyRange = async (filePath, startLine, endLine, timeoutMs) => {
     seen.verifyRange = [filePath, startLine, endLine, timeoutMs];
     return {
+      firstLine: "verify-range-first-line",
+      startLine: 11,
+      endLine: 21,
       errors: 1,
       warnings: 1,
       status: ["ok"],
@@ -195,12 +198,12 @@ test("verifyDefinition delegates to verifyRange scoped to resolved definition", 
     out.diagnostics.map((d) => d.line),
     [15, 21]
   );
-  assert.equal(out.definition.name, "let compat_oval_ref");
-  assert.equal(out.definition.startLine, 11);
-  assert.equal(out.definition.endLine, 21);
+  assert.equal(out.firstLine, "verify-range-first-line");
+  assert.equal(out.startLine, 11);
+  assert.equal(out.endLine, 21);
 });
 
-test("verifyDefinition marks laxPrefixTimedOut when lax phase times out", async () => {
+test("verifyDefinition omits laxPrefixTimedOut from output shape", async () => {
   const client = Object.create(FstarToolService.prototype);
   const definition = {
     name: "let compat_oval_ref",
@@ -230,7 +233,6 @@ test("verifyDefinition marks laxPrefixTimedOut when lax phase times out", async 
 
   const out = await client.verifyDefinition("/tmp/Module.fst", "compat_oval_ref", 5000);
 
-  assert.equal(out.laxPrefixTimedOut, true);
   assert.equal(out.timedOut, false);
 });
 
@@ -264,7 +266,6 @@ test("verifyDefinition marks timedOut when strict phase times out", async () => 
 
   const out = await client.verifyDefinition("/tmp/Module.fst", "compat_oval_ref", 5000);
 
-  assert.equal(out.laxPrefixTimedOut, false);
   assert.equal(out.timedOut, true);
 });
 
@@ -704,6 +705,9 @@ test("verifyRange laxes to start line and verifies through end line", async () =
     { position: { line: 2, character: 0 }, lax: true },
     { position: { line: 4, character: 5 }, lax: false }
   ]);
+  assert.equal(out.firstLine, "line3");
+  assert.equal(out.startLine, 3);
+  assert.equal(out.endLine, 5);
   assert.equal(out.errors, 1);
   assert.equal(out.warnings, 1);
   assert.deepEqual(out.status, ["ok"]);
@@ -842,11 +846,10 @@ test(
   { skip: !HAS_FSTAR_EXE, timeout: 180000 },
   async () => {
     const out = await runVerifyRangeToolOnFixture(4, 4);
-    assert.equal(out.file, VERIFY_RANGE_FIXTURE_PATH);
-    assert.equal(out.range.startLine, 4);
-    assert.equal(out.range.endLine, 4);
+    assert.equal(out.firstLine, "let y = assert (Set.equal (Set.singleton 0) (Set.singleton 0))");
+    assert.equal(out.startLine, 4);
+    assert.equal(out.endLine, 4);
     assert.equal(out.timedOut, false);
-    assert.equal(out.laxPrefixTimedOut, false);
     assert.equal(out.errors, 0);
     assert.equal(out.warnings, 0);
     assert.ok(out.status.includes("ok"));
@@ -859,11 +862,10 @@ test(
   { skip: !HAS_FSTAR_EXE, timeout: 180000 },
   async () => {
     const out = await runVerifyRangeToolOnFixture(3, 3);
-    assert.equal(out.file, VERIFY_RANGE_FIXTURE_PATH);
-    assert.equal(out.range.startLine, 3);
-    assert.equal(out.range.endLine, 3);
+    assert.equal(out.firstLine, "let _ = assert False");
+    assert.equal(out.startLine, 3);
+    assert.equal(out.endLine, 3);
     assert.equal(out.timedOut, false);
-    assert.equal(out.laxPrefixTimedOut, false);
     assert.ok(out.errors > 0 || out.status.includes("failed"));
   }
 );
@@ -873,11 +875,10 @@ test(
   { skip: !HAS_FSTAR_EXE, timeout: 180000 },
   async () => {
     const out = await runVerifyRangeToolOnFixture(4, 5);
-    assert.equal(out.file, VERIFY_RANGE_FIXTURE_PATH);
-    assert.equal(out.range.startLine, 4);
-    assert.equal(out.range.endLine, 5);
+    assert.equal(out.firstLine, "let y = assert (Set.equal (Set.singleton 0) (Set.singleton 0))");
+    assert.equal(out.startLine, 4);
+    assert.equal(out.endLine, 5);
     assert.equal(out.timedOut, false);
-    assert.equal(out.laxPrefixTimedOut, false);
     assert.ok(out.errors > 0 || out.status.includes("failed"));
   }
 );
@@ -887,11 +888,10 @@ test(
   { skip: !HAS_FSTAR_EXE, timeout: 180000 },
   async () => {
     const out = await runVerifyDefinitionToolOnFixture("y");
-    assert.equal(out.file, VERIFY_RANGE_FIXTURE_PATH);
-    assert.equal(out.definition.startLine, 4);
-    assert.equal(out.definition.endLine, 4);
+    assert.equal(out.firstLine, "let y = assert (Set.equal (Set.singleton 0) (Set.singleton 0))");
+    assert.equal(out.startLine, 4);
+    assert.equal(out.endLine, 4);
     assert.equal(out.timedOut, false);
-    assert.equal(out.laxPrefixTimedOut, false);
     assert.equal(out.errors, 0);
     assert.equal(out.warnings, 0);
     assert.ok(out.status.includes("ok"));
@@ -904,11 +904,10 @@ test(
   { skip: !HAS_FSTAR_EXE, timeout: 180000 },
   async () => {
     const out = await runVerifyDefinitionToolOnFixture("z");
-    assert.equal(out.file, VERIFY_RANGE_FIXTURE_PATH);
-    assert.equal(out.definition.startLine, 8);
-    assert.equal(out.definition.endLine, 9);
+    assert.equal(out.firstLine, "let z () =");
+    assert.equal(out.startLine, 8);
+    assert.equal(out.endLine, 9);
     assert.equal(out.timedOut, false);
-    assert.equal(out.laxPrefixTimedOut, false);
     assert.equal(out.errors, 0);
     assert.equal(out.warnings, 0);
   }
@@ -925,7 +924,9 @@ test(
         definition_name: "z",
         timeout_seconds: 90
       });
-      assert.equal(zOut.file, VERIFY_RANGE_FIXTURE_PATH);
+      assert.equal(zOut.firstLine, "let z () =");
+      assert.equal(zOut.startLine, 8);
+      assert.equal(zOut.endLine, 9);
       assert.equal(zOut.errors, 0);
       assert.equal(zOut.warnings, 0);
       assert.ok(zOut.status.includes("ok"));
@@ -936,9 +937,9 @@ test(
         definition_name: "y",
         timeout_seconds: 90
       });
-      assert.equal(yOut.file, VERIFY_RANGE_FIXTURE_PATH);
-      assert.equal(yOut.definition.startLine, 4);
-      assert.equal(yOut.definition.endLine, 4);
+      assert.equal(yOut.firstLine, "let y = assert (Set.equal (Set.singleton 0) (Set.singleton 0))");
+      assert.equal(yOut.startLine, 4);
+      assert.equal(yOut.endLine, 4);
       assert.equal(yOut.errors, 0);
       assert.equal(yOut.warnings, 0);
       assert.ok(yOut.status.includes("ok"));
@@ -960,7 +961,9 @@ test(
         definition_name: "y",
         timeout_seconds: 90
       });
-      assert.equal(yOut.file, VERIFY_RANGE_FIXTURE_PATH);
+      assert.equal(yOut.firstLine, "let y = assert (Set.equal (Set.singleton 0) (Set.singleton 0))");
+      assert.equal(yOut.startLine, 4);
+      assert.equal(yOut.endLine, 4);
       assert.equal(yOut.errors, 0);
       assert.equal(yOut.warnings, 0);
       assert.ok(yOut.status.includes("ok"));
@@ -972,11 +975,10 @@ test(
         end_line: 3,
         timeout_seconds: 90
       });
-      assert.equal(rangeOut.file, VERIFY_RANGE_FIXTURE_PATH);
-      assert.equal(rangeOut.range.startLine, 3);
-      assert.equal(rangeOut.range.endLine, 3);
+      assert.equal(rangeOut.firstLine, "let _ = assert False");
+      assert.equal(rangeOut.startLine, 3);
+      assert.equal(rangeOut.endLine, 3);
       assert.equal(rangeOut.timedOut, false);
-      assert.equal(rangeOut.laxPrefixTimedOut, false);
       assert.ok(rangeOut.errors > 0 || rangeOut.status.includes("failed"));
     } finally {
       await stopLspClient(server.toolService.ide);
