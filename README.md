@@ -62,6 +62,10 @@ node main.js
 
 - `main.js` — MCP server entrypoint
 - `tools.js` — tool registry/specs
-- `lib/lsp-server-api.js` — low-level `fstar.exe --ide` transport/state/cache sync
-- `lib/lsp-tooling.js` — MCP tool-level logic built on top of the IDE adapter
+- `lib/tool-service.js` — high-level tool service API
+- `lib/fstar-ide-client.js` — low-level `fstar.exe --ide` transport/state/cache sync
+- `lib/fstar-config.js` — centralized environment/config parsing
+- `lib/fstar-dependency-scan.js` — dependency snapshot caching helpers
+- `lib/fstar-outline-parser.js` — outline extraction helpers
+- `lib/core-utils.js` — shared range/diagnostic/path helpers
 - `scripts/install-fstar-lsp-mcp.js` — installer

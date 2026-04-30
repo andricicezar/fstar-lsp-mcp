@@ -4,7 +4,7 @@ const { Server } = require("@modelcontextprotocol/sdk/server/index.js");
 const { StdioServerTransport } = require("@modelcontextprotocol/sdk/server/stdio.js");
 const { CallToolRequestSchema, ListToolsRequestSchema } = require("@modelcontextprotocol/sdk/types.js");
 
-const { FstarLspTooling: FstarLspClient } = require("./lib/lsp-tooling.js");
+const { FstarToolService: FstarLspClient } = require("./lib/tool-service.js");
 const { createFstarToolRegistry } = require("./tools.js");
 const {
   comparePosition,
@@ -13,7 +13,7 @@ const {
   filterDiagnosticsByRange,
   statusKindsForRange,
   fallbackTopLevelDefinitionRange
-} = require("./lib/lsp-common.js");
+} = require("./lib/core-utils.js");
 
 class FstarMcpServer {
   constructor() {
