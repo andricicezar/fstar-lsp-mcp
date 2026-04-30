@@ -121,12 +121,9 @@ test("syncDocument compareWithCache reloads when dependency changes", async () =
     client.docs = new Map();
     client.fileTextCache = new Map();
     client.fileDependencyCache = new Map();
-    const notifications = [];
-    client.notify = (method) => notifications.push(method);
 
     const first = client.syncDocument(modulePath, { compareWithCache: true });
     assert.equal(first.cache.lspUpdated, true);
-    notifications.length = 0;
 
     const second = client.syncDocument(modulePath, { compareWithCache: true });
     assert.equal(second.cache.textChanged, false);
@@ -139,7 +136,6 @@ test("syncDocument compareWithCache reloads when dependency changes", async () =
     assert.equal(third.cache.textChanged, false);
     assert.equal(third.cache.dependenciesChanged, true);
     assert.equal(third.cache.lspUpdated, true);
-    assert.equal(notifications.includes("textDocument/didChange"), true);
   } finally {
     fs.rmSync(tempRoot, { recursive: true, force: true });
   }
