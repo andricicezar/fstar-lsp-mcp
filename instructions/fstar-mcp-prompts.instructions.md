@@ -8,7 +8,7 @@ Use these prompt templates when working on F* with MCP (`fstar-lsp`).
 
 ## Verify one definition
 
-`Use MCP server fstar-lsp and run fstar_verify_definition on /absolute/path/Module.fst at line N character C. Report the definition range and diagnostics.`
+`Use MCP server fstar-lsp and run fstar_verify_definition on /absolute/path/Module.fst with definition_name "let foo". Report the definition range and diagnostics.`
 
 ## Get file outline
 

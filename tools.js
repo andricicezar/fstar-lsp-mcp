@@ -16,27 +16,20 @@ const TOOL_SPECS = [
   },
   {
     name: "fstar_verify_definition",
-    description: "Verify only one top-level definition: lax up to its start, then verify through its end.",
+    description: "Verify one top-level definition by name.",
     inputSchema: {
       type: "object",
       properties: {
         file_path: { type: "string", description: "Absolute or relative path to an F* file." },
-        line: {
-          type: "integer",
-          minimum: 1,
-          description: "1-based line inside the target definition."
-        },
-        character: {
-          type: "integer",
-          minimum: 1,
-          description: "1-based character inside the target definition (default: 1)."
+        definition_name: {
+          type: "string",
+          description: "Name/text of the top-level definition to verify."
         },
         timeout_ms: { type: "integer", minimum: 1000, description: "Optional timeout per phase." }
       },
-      required: ["file_path", "line"]
+      required: ["file_path", "definition_name"]
     },
-    execute: (lsp, args) =>
-      lsp.verifyDefinition(args.file_path, args.line, args.character ?? 1, args.timeout_ms ?? 30000)
+    execute: (lsp, args) => lsp.verifyDefinition(args.file_path, args.definition_name, args.timeout_ms ?? 30000)
   },
   {
     name: "fstar_outline_file",

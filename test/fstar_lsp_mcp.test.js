@@ -148,8 +148,8 @@ test("verifyDefinition delegates to verifyRange scoped to resolved definition", 
     uri: "file:///tmp/Module.fst",
     text: "module M\nlet compat_oval_ref = 0\n"
   });
-  client.resolveDefinitionAtPosition = async (_uri, _text, line, character) => {
-    seen.resolve = [line, character];
+  client.resolveDefinitionByName = async (_uri, _text, definitionName, definitionStartLine) => {
+    seen.resolveByName = [definitionName, definitionStartLine];
     return definition;
   };
   client.verifyRange = async (filePath, startLine, endLine, timeoutMs) => {
@@ -169,9 +169,9 @@ test("verifyDefinition delegates to verifyRange scoped to resolved definition", 
     };
   };
 
-  const out = await client.verifyDefinition("/tmp/Module.fst", 15, 1, 5000);
+  const out = await client.verifyDefinition("/tmp/Module.fst", "compat_oval_ref", 5000);
 
-  assert.deepEqual(seen.resolve, [14, 0]);
+  assert.deepEqual(seen.resolveByName, ["compat_oval_ref", null]);
   assert.deepEqual(seen.verifyRange, ["/tmp/Module.fst", 11, 21, 5000]);
   assert.equal(out.errors, 1);
   assert.equal(out.warnings, 1);
@@ -203,7 +203,7 @@ test("verifyDefinition marks laxPrefixTimedOut when lax phase times out", async 
     uri: "file:///tmp/Module.fst",
     text: "module M\nlet x = 0\n"
   });
-  client.resolveDefinitionAtPosition = async () => definition;
+  client.resolveDefinitionByName = async () => definition;
   client.verifyRange = async () => {
     return {
       errors: 0,
@@ -217,7 +217,7 @@ test("verifyDefinition marks laxPrefixTimedOut when lax phase times out", async 
     };
   };
 
-  const out = await client.verifyDefinition("/tmp/Module.fst", 5, 1, 5000);
+  const out = await client.verifyDefinition("/tmp/Module.fst", "compat_oval_ref", 5000);
 
   assert.equal(out.laxPrefixTimedOut, true);
   assert.equal(out.timedOut, false);
@@ -237,7 +237,7 @@ test("verifyDefinition marks timedOut when strict phase times out", async () => 
     uri: "file:///tmp/Module.fst",
     text: "module M\nlet x = 0\n"
   });
-  client.resolveDefinitionAtPosition = async () => definition;
+  client.resolveDefinitionByName = async () => definition;
   client.verifyRange = async () => {
     return {
       errors: 0,
@@ -251,7 +251,7 @@ test("verifyDefinition marks timedOut when strict phase times out", async () => 
     };
   };
 
-  const out = await client.verifyDefinition("/tmp/Module.fst", 5, 1, 5000);
+  const out = await client.verifyDefinition("/tmp/Module.fst", "compat_oval_ref", 5000);
 
   assert.equal(out.laxPrefixTimedOut, false);
   assert.equal(out.timedOut, true);
@@ -768,8 +768,8 @@ test(
       seen.file = [filePath, timeoutMs];
       return { ok: "file" };
     },
-    async verifyDefinition(filePath, line, character, timeoutMs) {
-      seen.definition = [filePath, line, character, timeoutMs];
+    async verifyDefinition(filePath, definitionName, timeoutMs) {
+      seen.definition = [filePath, definitionName, timeoutMs];
       return { ok: "definition" };
     },
     async outlineFile(filePath, timeoutMs) {
@@ -795,7 +795,7 @@ test(
   });
   const defOut = await server.callTool("fstar_verify_definition", {
     file_path: "B.fst",
-    line: 7,
+    definition_name: "let foo",
     timeout_ms: 456
   });
   const outlineOut = await server.callTool("fstar_outline_file", {
@@ -817,7 +817,7 @@ test(
   });
 
   assert.deepEqual(seen.file, ["A.fst", 123]);
-  assert.deepEqual(seen.definition, ["B.fst", 7, 1, 456]);
+  assert.deepEqual(seen.definition, ["B.fst", "let foo", 456]);
   assert.deepEqual(seen.outline, ["Outline.fst", 321]);
   assert.deepEqual(seen.range, ["C.fst", 2, 9, 789]);
   assert.deepEqual(seen.symbolInfo, ["D.fst", "let foo", "bar", 10, 987]);

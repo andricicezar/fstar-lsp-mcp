@@ -13,9 +13,9 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 
 ## Definition-scoped verification (`fstar_verify_definition`)
 
-- Inputs: `file_path`, `line`, optional `character`, optional `timeout_ms`
-- Behavior: first lax-checks up to the start of the containing definition, then strictly verifies through the end of that definition.
-- Typical use: `Use MCP server fstar-lsp and run fstar_verify_definition on /absolute/path/Module.fst at line N character C.`
+- Inputs: `file_path`, `definition_name`, optional `timeout_ms`
+- Behavior: resolves the top-level definition by name, then lax-checks to its start and strictly verifies through its end.
+- Typical use: `Use MCP server fstar-lsp and run fstar_verify_definition on /absolute/path/Module.fst for definition_name "let foo".`
 
 ## Line-range verification (`fstar_verify_range`)
 
@@ -45,6 +45,6 @@ Use this tool when you know the definition and symbol names but not exact line/c
 ## Conventions
 
 - Prefer absolute file paths when possible.
-- Treat line/character inputs as 1-based for MCP verify_definition tools, and line inputs as 1-based for `fstar_verify_range`.
+- Treat line inputs as 1-based for `fstar_verify_range` and `definition_start_line` as 1-based when used by `fstar_get_symbol_info`.
 - Report diagnostics with file, line, character, and full message.
 - If verification times out, report timeout explicitly and continue with available diagnostics.
