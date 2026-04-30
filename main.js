@@ -18,7 +18,6 @@ const {
 class FstarMcpServer {
   constructor() {
     this.toolService = new FstarToolService();
-    this.lsp = this.toolService;
     this.toolRegistry = createFstarToolRegistry(this.toolService);
     this.tools = this.toolRegistry.tools;
 
@@ -48,12 +47,6 @@ class FstarMcpServer {
   }
 
   ensureToolRegistry() {
-    if (!this.toolService) {
-      this.toolService = this.lsp || new FstarToolService();
-    }
-    if (!this.lsp) {
-      this.lsp = this.toolService;
-    }
     if (!this.toolRegistry) {
       this.toolRegistry = createFstarToolRegistry(this.toolService);
       this.tools = this.toolRegistry.tools;
@@ -79,7 +72,6 @@ async function main() {
 
 module.exports = {
   FstarToolService,
-  FstarLspClient: FstarToolService,
   FstarMcpServer,
   __test: {
     comparePosition,
