@@ -12256,7 +12256,7 @@ var TOP_LEVEL_HEADERS = [
   "instance"
 ];
 var TOP_LEVEL_REGEX = new RegExp(
-  `^\\s*(?:${[...TOP_LEVEL_HEADERS].sort((a, b) => b.length - a.length).map((h) => h.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")).join("|")})\\b`
+  `^(?:${[...TOP_LEVEL_HEADERS].sort((a, b) => b.length - a.length).map((h) => h.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")).join("|")})\\b`
 );
 var DocumentProcess = class {
   constructor(currentDoc, fstarConfig, documentState, lax, fstar) {
@@ -12290,6 +12290,7 @@ var DocumentProcess = class {
   taskRevision = 0;
   needsReset = false;
   incrementalSegments = [];
+  incrementalFailure;
   dispose() {
     this.fstar.close();
     this.changeDispatcher.cancel();
@@ -12305,8 +12306,8 @@ var DocumentProcess = class {
     this.pendingChange = true;
     this.taskRevision += 1;
     this.needsReset = true;
-    this.incrementalSegments = [];
     this.startedProcessingToPosition = void 0;
+    this.incrementalFailure = void 0;
     this.results = emptyResults(newDoc.getText());
     this.newResults = void 0;
     this.changeDispatcher.fire();
@@ -12385,7 +12386,18 @@ var DocumentProcess = class {
       lax: segment.mode === "lax",
       invalidatedThroughEdits: false
     }));
+    if (this.incrementalFailure) {
+      next.fragments.push({
+        range: this.incrementalFailure.block.range,
+        ok: false,
+        lax: this.incrementalFailure.mode === "lax",
+        invalidatedThroughEdits: false
+      });
+    }
     next.diagnostics = this.incrementalSegments.flatMap((segment) => segment.diagnostics);
+    if (this.incrementalFailure) {
+      next.diagnostics.push(...this.incrementalFailure.diagnostics);
+    }
     this.results = next;
   }
   async diagnosticsFromPushResponse(response, fallbackRange) {
@@ -12415,6 +12427,7 @@ var DocumentProcess = class {
   async resetIncrementalState() {
     await this.popToSize(0);
     this.incrementalSegments = [];
+    this.incrementalFailure = void 0;
     this.startedProcessingToPosition = void 0;
     this.updateResultsFromSegments();
     await this.fstar.vfsAddRequest(this.filePath, this.currentDoc.getText());
@@ -12470,6 +12483,7 @@ var DocumentProcess = class {
       await this.popToSize(desiredSize - 1);
     }
     this.startedProcessingToPosition = blocks[targetIndex].end;
+    this.incrementalFailure = void 0;
     this.updateResultsFromSegments();
     this.documentState.sendStatus();
     for (let i = this.incrementalSegments.length; i <= targetIndex; i += 1) {
@@ -12479,8 +12493,13 @@ var DocumentProcess = class {
         console.error(`[incremental] push block=${i} mode=${mode} start=${JSON.stringify(block.start)} end=${JSON.stringify(block.end)}`);
       }
       const pushed = await this.pushBlock(block, mode);
+      if (pushed.ok) {
+        this.incrementalSegments.push(pushed);
+      }
       if (revision !== this.taskRevision) return;
-      this.incrementalSegments.push(pushed);
+      if (!pushed.ok) {
+        this.incrementalFailure = pushed;
+      }
       if (process.env.FSTAR_DEBUG_INCREMENTAL) {
         console.error(`[incremental] push result block=${i} ok=${pushed.ok} diags=${pushed.diagnostics.length}`);
       }
