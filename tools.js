@@ -1,5 +1,13 @@
 "use strict";
 
+function timeoutSecondsToMs(timeoutSeconds, defaultSeconds = 30) {
+  const seconds = timeoutSeconds == null ? defaultSeconds : Number(timeoutSeconds);
+  if (!Number.isFinite(seconds) || seconds < 1) {
+    throw new Error(`Invalid timeout_seconds: expected number >= 1, got ${String(timeoutSeconds)}`);
+  }
+  return Math.round(seconds * 1000);
+}
+
 const TOOL_SPECS = [
   {
     name: "fstar_verify_file",
@@ -8,11 +16,11 @@ const TOOL_SPECS = [
       type: "object",
       properties: {
         file_path: { type: "string", description: "Absolute or relative path to an F* file." },
-        timeout_ms: { type: "integer", minimum: 1000, description: "Optional timeout for verification." }
+        timeout_seconds: { type: "number", minimum: 1, description: "Optional timeout for verification." }
       },
       required: ["file_path"]
     },
-    execute: (lsp, args) => lsp.verifyFile(args.file_path, args.timeout_ms ?? 30000)
+    execute: (lsp, args) => lsp.verifyFile(args.file_path, timeoutSecondsToMs(args.timeout_seconds, 30))
   },
   {
     name: "fstar_verify_definition",
@@ -25,11 +33,12 @@ const TOOL_SPECS = [
           type: "string",
           description: "Name/text of the top-level definition to verify."
         },
-        timeout_ms: { type: "integer", minimum: 1000, description: "Optional timeout per phase." }
+        timeout_seconds: { type: "number", minimum: 1, description: "Optional timeout per phase." }
       },
       required: ["file_path", "definition_name"]
     },
-    execute: (lsp, args) => lsp.verifyDefinition(args.file_path, args.definition_name, args.timeout_ms ?? 30000)
+    execute: (lsp, args) =>
+      lsp.verifyDefinition(args.file_path, args.definition_name, timeoutSecondsToMs(args.timeout_seconds, 30))
   },
   {
     name: "fstar_outline_file",
@@ -38,11 +47,11 @@ const TOOL_SPECS = [
       type: "object",
       properties: {
         file_path: { type: "string", description: "Absolute or relative path to an F* file." },
-        timeout_ms: { type: "integer", minimum: 1000, description: "Optional timeout for outline query." }
+        timeout_seconds: { type: "number", minimum: 1, description: "Optional timeout for outline query." }
       },
       required: ["file_path"]
     },
-    execute: (lsp, args) => lsp.outlineFile(args.file_path, args.timeout_ms ?? 30000)
+    execute: (lsp, args) => lsp.outlineFile(args.file_path, timeoutSecondsToMs(args.timeout_seconds, 30))
   },
   {
     name: "fstar_verify_range",
@@ -61,12 +70,12 @@ const TOOL_SPECS = [
           minimum: 1,
           description: "1-based end line for strict verification."
         },
-        timeout_ms: { type: "integer", minimum: 1000, description: "Optional timeout per phase." }
+        timeout_seconds: { type: "number", minimum: 1, description: "Optional timeout per phase." }
       },
       required: ["file_path", "start_line", "end_line"]
     },
     execute: (lsp, args) =>
-      lsp.verifyRange(args.file_path, args.start_line, args.end_line, args.timeout_ms ?? 30000)
+      lsp.verifyRange(args.file_path, args.start_line, args.end_line, timeoutSecondsToMs(args.timeout_seconds, 30))
   },
   {
     name: "fstar_diagnostics",
@@ -95,7 +104,7 @@ const TOOL_SPECS = [
           description: "Optional 1-based line where the definition starts."
         },
         symbol_name: { type: "string", description: "Symbol name to look up in the definition body." },
-        timeout_ms: { type: "integer", minimum: 1000, description: "Optional timeout for symbol queries." }
+        timeout_seconds: { type: "number", minimum: 1, description: "Optional timeout for symbol queries." }
       },
       required: ["file_path", "definition_name", "symbol_name"]
     },
@@ -105,7 +114,7 @@ const TOOL_SPECS = [
         args.definition_name,
         args.symbol_name,
         args.definition_start_line ?? null,
-        args.timeout_ms ?? 30000
+        timeoutSecondsToMs(args.timeout_seconds, 30)
       )
   }
 ];

@@ -40,14 +40,14 @@ async function stopLspClient(client) {
   });
 }
 
-async function runVerifyRangeToolOnFixture(startLine, endLine, timeoutMs = 90000) {
+async function runVerifyRangeToolOnFixture(startLine, endLine, timeoutSeconds = 90) {
   const server = new FstarMcpServer();
   try {
     return await server.callTool("fstar_verify_range", {
       file_path: VERIFY_RANGE_FIXTURE_PATH,
       start_line: startLine,
       end_line: endLine,
-      timeout_ms: timeoutMs
+      timeout_seconds: timeoutSeconds
     });
   } finally {
     await stopLspClient(server.lsp);
@@ -58,7 +58,7 @@ async function runSymbolInfoToolOnFixture(
   definitionName,
   symbolName,
   definitionStartLine = null,
-  timeoutMs = 90000
+  timeoutSeconds = 90
 ) {
   const server = new FstarMcpServer();
   try {
@@ -66,7 +66,7 @@ async function runSymbolInfoToolOnFixture(
       file_path: VERIFY_RANGE_FIXTURE_PATH,
       definition_name: definitionName,
       symbol_name: symbolName,
-      timeout_ms: timeoutMs
+      timeout_seconds: timeoutSeconds
     };
     if (definitionStartLine != null) args.definition_start_line = definitionStartLine;
     return await server.callTool("fstar_get_symbol_info", args);
@@ -791,36 +791,36 @@ test(
 
   const fileOut = await server.callTool("fstar_verify_file", {
     file_path: "A.fst",
-    timeout_ms: 123
+    timeout_seconds: 123
   });
   const defOut = await server.callTool("fstar_verify_definition", {
     file_path: "B.fst",
     definition_name: "let foo",
-    timeout_ms: 456
+    timeout_seconds: 456
   });
   const outlineOut = await server.callTool("fstar_outline_file", {
     file_path: "Outline.fst",
-    timeout_ms: 321
+    timeout_seconds: 321
   });
   const rangeOut = await server.callTool("fstar_verify_range", {
     file_path: "C.fst",
     start_line: 2,
     end_line: 9,
-    timeout_ms: 789
+    timeout_seconds: 789
   });
   const symbolInfoOut = await server.callTool("fstar_get_symbol_info", {
     file_path: "D.fst",
     definition_name: "let foo",
     symbol_name: "bar",
     definition_start_line: 10,
-    timeout_ms: 987
+    timeout_seconds: 987
   });
 
-  assert.deepEqual(seen.file, ["A.fst", 123]);
-  assert.deepEqual(seen.definition, ["B.fst", "let foo", 456]);
-  assert.deepEqual(seen.outline, ["Outline.fst", 321]);
-  assert.deepEqual(seen.range, ["C.fst", 2, 9, 789]);
-  assert.deepEqual(seen.symbolInfo, ["D.fst", "let foo", "bar", 10, 987]);
+  assert.deepEqual(seen.file, ["A.fst", 123000]);
+  assert.deepEqual(seen.definition, ["B.fst", "let foo", 456000]);
+  assert.deepEqual(seen.outline, ["Outline.fst", 321000]);
+  assert.deepEqual(seen.range, ["C.fst", 2, 9, 789000]);
+  assert.deepEqual(seen.symbolInfo, ["D.fst", "let foo", "bar", 10, 987000]);
   assert.deepEqual(fileOut, { ok: "file" });
   assert.deepEqual(defOut, { ok: "definition" });
   assert.deepEqual(outlineOut, { ok: "outline" });

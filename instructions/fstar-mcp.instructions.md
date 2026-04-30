@@ -13,7 +13,7 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 
 ## Definition-scoped verification (`fstar_verify_definition`)
 
-- Inputs: `file_path`, `definition_name`, optional `timeout_ms`
+- Inputs: `file_path`, `definition_name`, optional `timeout_seconds`
 - Behavior: resolves the top-level definition by name, then lax-checks to its start and strictly verifies through its end.
 - Typical use: `Use MCP server fstar-lsp and run fstar_verify_definition on /absolute/path/Module.fst for definition_name "let foo".`
 
@@ -21,7 +21,7 @@ Use the MCP server named `fstar-lsp` for F* (`.fst`, `.fsti`) reasoning before f
 
 Use this tool to verify a specific inclusive line range without verifying the full file.
 
-- Inputs: `file_path`, `start_line`, `end_line`, optional `timeout_ms`
+- Inputs: `file_path`, `start_line`, `end_line`, optional `timeout_seconds`
 - Lines are 1-based and inclusive.
 - Behavior: first lax-checks to `start_line`, then strictly verifies through `end_line`.
 - Typical use: `Use MCP server fstar-lsp and run fstar_verify_range on /absolute/path/Module.fst from start_line N to end_line M.`
@@ -30,7 +30,7 @@ Use this tool to verify a specific inclusive line range without verifying the fu
 
 Use this tool to request an outline of a file from the LSP API.
 
-- Inputs: `file_path`, optional `timeout_ms`
+- Inputs: `file_path`, optional `timeout_seconds`
 - Output: `outline` as a single string with one `startLine-endLine: first line` entry per line.
 - Typical use: `Use MCP server fstar-lsp and run fstar_outline_file on /absolute/path/Module.fst.`
 
@@ -38,7 +38,7 @@ Use this tool to request an outline of a file from the LSP API.
 
 Use this tool when you know the definition and symbol names but not exact line/column.
 
-- Inputs: `file_path`, `definition_name`, optional `definition_start_line`, `symbol_name`, optional `timeout_ms`
+- Inputs: `file_path`, `definition_name`, optional `definition_start_line`, `symbol_name`, optional `timeout_seconds`
 - Behavior: finds the first symbol occurrence inside the selected definition, returns hover info and symbol declaration location.
 - Typical use: `Use MCP server fstar-lsp and run fstar_get_symbol_info on /absolute/path/Module.fst for definition_name "let foo" and symbol_name "bar".`
 
