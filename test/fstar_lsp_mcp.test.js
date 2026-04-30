@@ -728,6 +728,106 @@ test("verifyRange validates line bounds", async () => {
   );
 });
 
+test("verifyToPosition interleaves lax then strict by retracting lax frames", async () => {
+  const client = Object.create(FstarLspClient.prototype);
+  const uri = "file:///tmp/Module.fst";
+  const state = {
+    absPath: "/tmp/Module.fst",
+    text: "module M\nlet a = 0\nlet b = 1\n",
+    diagnostics: [],
+    statusKinds: [],
+    statusFragments: [],
+    frames: [],
+    pushedFrames: [],
+    laxBoundaryDepth: null,
+    invalidatedPosition: null
+  };
+  const calls = [];
+  client.ensureInitialized = async () => {};
+  client.getDocStateByUri = () => state;
+  client.ideRequest = async (query, args) => {
+    calls.push([query, args]);
+    if (query === "segment") {
+      return {
+        status: "success",
+        response: {
+          decls: [
+            { def_range: { beg: [1, 0], end: [1, 8] } },
+            { def_range: { beg: [2, 0], end: [2, 9] } },
+            { def_range: { beg: [3, 0], end: [3, 9] } }
+          ]
+        }
+      };
+    }
+    return { status: "success", response: [] };
+  };
+
+  await client.verifyToPosition(uri, state, { line: 2, character: 0 }, true, 1);
+  await client.verifyToPosition(uri, state, { line: 2, character: 1 }, false, 1);
+
+  const pushKinds = calls
+    .filter(([query]) => query === "push")
+    .map(([, args]) => args.kind);
+  const popCount = calls.filter(([query]) => query === "pop").length;
+
+  assert.deepEqual(pushKinds, ["lax", "lax", "full"]);
+  assert.equal(popCount, 0);
+  assert.equal(state.pushedFrames.length, 3);
+  assert.deepEqual(
+    state.pushedFrames.map((frame) => frame.mode),
+    ["lax", "lax", "full"]
+  );
+});
+
+test("verifyToPosition retracts from invalidated position and re-pushes suffix", async () => {
+  const client = Object.create(FstarLspClient.prototype);
+  const uri = "file:///tmp/Module.fst";
+  const state = {
+    absPath: "/tmp/Module.fst",
+    text: "module M\nlet a = 0\nlet b = 1\n",
+    diagnostics: [],
+    statusKinds: [],
+    statusFragments: [],
+    frames: [],
+    pushedFrames: [],
+    laxBoundaryDepth: null,
+    invalidatedPosition: null
+  };
+  const calls = [];
+  client.ensureInitialized = async () => {};
+  client.getDocStateByUri = () => state;
+  client.ideRequest = async (query, args) => {
+    calls.push([query, args]);
+    if (query === "segment") {
+      return {
+        status: "success",
+        response: {
+          decls: [
+            { def_range: { beg: [1, 0], end: [1, 8] } },
+            { def_range: { beg: [2, 0], end: [2, 9] } },
+            { def_range: { beg: [3, 0], end: [3, 9] } }
+          ]
+        }
+      };
+    }
+    return { status: "success", response: [] };
+  };
+
+  await client.verifyToPosition(uri, state, { line: 2, character: 1 }, false, 1);
+  calls.length = 0;
+  state.invalidatedPosition = { line: 1, character: 0 };
+
+  await client.verifyToPosition(uri, state, { line: 2, character: 1 }, false, 1);
+
+  const popCount = calls.filter(([query]) => query === "pop").length;
+  const pushCount = calls.filter(([query]) => query === "push").length;
+
+  assert.equal(popCount, 2);
+  assert.equal(pushCount, 2);
+  assert.equal(state.invalidatedPosition, null);
+  assert.equal(state.pushedFrames.length, 3);
+});
+
 test(
   "fstar_verify_range tool succeeds for TestVerifyRange.fst on range 4:4",
   { skip: !HAS_FSTAR_EXE, timeout: 180000 },
@@ -740,6 +840,8 @@ test(
     assert.equal(out.laxPrefixTimedOut, false);
     assert.equal(out.errors, 0);
     assert.equal(out.warnings, 0);
+    assert.ok(out.status.includes("ok"));
+    assert.ok(!out.status.includes("failed"));
   }
 );
 
@@ -783,6 +885,8 @@ test(
     assert.equal(out.laxPrefixTimedOut, false);
     assert.equal(out.errors, 0);
     assert.equal(out.warnings, 0);
+    assert.ok(out.status.includes("ok"));
+    assert.ok(!out.status.includes("failed"));
   }
 );
 
@@ -798,6 +902,76 @@ test(
     assert.equal(out.laxPrefixTimedOut, false);
     assert.equal(out.errors, 0);
     assert.equal(out.warnings, 0);
+  }
+);
+
+test(
+  "fstar_verify_definition tool succeeds for y after verifying z first",
+  { skip: !HAS_FSTAR_EXE, timeout: 240000 },
+  async () => {
+    const server = new FstarMcpServer();
+    try {
+      const zOut = await server.callTool("fstar_verify_definition", {
+        file_path: VERIFY_RANGE_FIXTURE_PATH,
+        definition_name: "z",
+        timeout_seconds: 90
+      });
+      assert.equal(zOut.file, VERIFY_RANGE_FIXTURE_PATH);
+      assert.equal(zOut.errors, 0);
+      assert.equal(zOut.warnings, 0);
+      assert.ok(zOut.status.includes("ok"));
+      assert.ok(!zOut.status.includes("failed"));
+
+      const yOut = await server.callTool("fstar_verify_definition", {
+        file_path: VERIFY_RANGE_FIXTURE_PATH,
+        definition_name: "y",
+        timeout_seconds: 90
+      });
+      assert.equal(yOut.file, VERIFY_RANGE_FIXTURE_PATH);
+      assert.equal(yOut.definition.startLine, 4);
+      assert.equal(yOut.definition.endLine, 4);
+      assert.equal(yOut.errors, 0);
+      assert.equal(yOut.warnings, 0);
+      assert.ok(yOut.status.includes("ok"));
+      assert.ok(!yOut.status.includes("failed"));
+    } finally {
+      await stopLspClient(server.lsp);
+    }
+  }
+);
+
+test(
+  "fstar_verify_range 3:3 fails after verifying definition y first",
+  { skip: !HAS_FSTAR_EXE, timeout: 240000 },
+  async () => {
+    const server = new FstarMcpServer();
+    try {
+      const yOut = await server.callTool("fstar_verify_definition", {
+        file_path: VERIFY_RANGE_FIXTURE_PATH,
+        definition_name: "y",
+        timeout_seconds: 90
+      });
+      assert.equal(yOut.file, VERIFY_RANGE_FIXTURE_PATH);
+      assert.equal(yOut.errors, 0);
+      assert.equal(yOut.warnings, 0);
+      assert.ok(yOut.status.includes("ok"));
+      assert.ok(!yOut.status.includes("failed"));
+
+      const rangeOut = await server.callTool("fstar_verify_range", {
+        file_path: VERIFY_RANGE_FIXTURE_PATH,
+        start_line: 3,
+        end_line: 3,
+        timeout_seconds: 90
+      });
+      assert.equal(rangeOut.file, VERIFY_RANGE_FIXTURE_PATH);
+      assert.equal(rangeOut.range.startLine, 3);
+      assert.equal(rangeOut.range.endLine, 3);
+      assert.equal(rangeOut.timedOut, false);
+      assert.equal(rangeOut.laxPrefixTimedOut, false);
+      assert.ok(rangeOut.errors > 0 || rangeOut.status.includes("failed"));
+    } finally {
+      await stopLspClient(server.lsp);
+    }
   }
 );
 

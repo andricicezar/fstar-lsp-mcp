@@ -1,6 +1,6 @@
 # fstar-lsp-mcp
 
-MCP server that exposes F* language-server checks as tools for GitHub Copilot CLI.
+MCP server that exposes F* checks and introspection via a direct `fstar.exe --ide` backend for GitHub Copilot CLI.
 
 It provides:
 
@@ -53,30 +53,15 @@ mcp:
 node main.js
 ```
 
-### Local upstream wiring
-
-By default, the MCP LSP driver now prefers a locally built upstream server at:
-
-`~/Work/projects/fstar-vscode-assistant/lspserver/out/main.js`
-
-You can override this with:
-
-- `FSTAR_VSCODE_ASSISTANT_ROOT` — root folder of the upstream clone
-- `FSTAR_VSCODE_ASSISTANT_LSP` — absolute path to a specific built `main.js`
-
 ## Maintenance scripts
 
 - `npm test` — run unit tests
-- `npm run build:fstar-lsp` — rebuild bundled language server from pinned upstream source
-- `npm run verify:fstar-lsp` — verify committed bundle matches pinned upstream source
-- `npm run update:fstar-lsp -- --ref <git-ref>` — update pinned upstream ref
 - `npm run install:fstar-lsp-mcp` — install/refresh Copilot MCP config and instruction files
 
 ## Project layout
 
 - `main.js` — MCP server entrypoint
 - `tools.js` — tool registry/specs
-- `lib/lsp-server-api.js` — low-level F* LSP API transport/state/cache sync
-- `lib/lsp-tooling.js` — MCP tool-level logic built on top of the LSP API
+- `lib/lsp-server-api.js` — low-level `fstar.exe --ide` transport/state/cache sync
+- `lib/lsp-tooling.js` — MCP tool-level logic built on top of the IDE adapter
 - `scripts/install-fstar-lsp-mcp.js` — installer
-- `scripts/sync-fstar-lsp.js` — upstream bundle sync/verify
