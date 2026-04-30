@@ -5,11 +5,13 @@ MCP server that exposes F* language-server checks as tools for GitHub Copilot CL
 It provides:
 
 - `fstar_verify_file`
-- `fstar_verify_definition`
-- `fstar_outline_file`
 - `fstar_verify_range`
-- `fstar_diagnostics`
+- `fstar_verify_definition`
 - `fstar_get_symbol_info`
+- `fstar_diagnostics`
+- `fstar_outline_file`
+
+Check [tools.js](./tools.js) to see the API.
 
 ## Requirements
 
@@ -32,18 +34,18 @@ The installer script does two things:
 
 After installing, restart Copilot CLI (`/restart`) so config and instructions are reloaded.
 
-## Usage in Copilot CLI
+## Integrate MCP into your F\* project
 
-Once installed, the server is available as `fstar-lsp`.
-
-Typical flow:
-
-1. Run `fstar_verify_file` on a target `.fst` file.
-2. Use `fstar_outline_file` to retrieve the file outline from the LSP API as compact `start-end: first line` entries.
-3. If needed, run `fstar_verify_definition` on a specific definition.
-4. To verify only a specific line window, run `fstar_verify_range` with `start_line` and `end_line`.
-5. Use `fstar_get_symbol_info` for symbol lookup inside a specific definition.
-6. Use `fstar_diagnostics` for debugging.
+Add this to your `Makefile`, edit the `FSTAR_LSP_MCP_MAIN` variable and point it to where you
+installed the MCP server:
+```make
+FSTAR_LSP_MCP_MAIN ?= $(HOME)/.copilot/fstar-lsp-mcp/main.js
+mcp:
+    @test -f "$(FSTAR_LSP_MCP_MAIN)" || (echo "Missing MCP server entrypoint: $(FSTAR_LSP_MCP_MAIN)" 1>&2; exit 1)
+    @ARGS_FILE="/tmp/fstar-lsp.args"; \
+        printf '%s\n' $(FLAGS) > "$$ARGS_FILE"; \
+        FSTAR_WORKSPACE_ROOT="$(CURDIR)" FSTAR_LSP_ARGS_FILE="$$ARGS_FILE" exec node "$(FSTAR_LSP_MCP_MAIN)"
+```
 
 ## Run server manually
 

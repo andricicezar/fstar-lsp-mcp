@@ -49,8 +49,8 @@ function updateMcpConfig(mcpConfigPath, serverPath) {
 
   config.mcpServers["fstar-lsp"] = {
     type: "local",
-    command: "node",
-    args: [serverPath],
+    command: "make",
+    args: ["mcp"],
     env: {},
     tools: ["*"]
   };
