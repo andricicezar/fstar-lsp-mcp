@@ -7,7 +7,9 @@
     "test": "test"
   },
   "scripts": {
-    "test": "node --test test/fstar_lsp_mcp.test.js"
+    "test": "node --test test/fstar_lsp_mcp.test.js test/fstar_lsp_mcp.integration.test.js",
+    "test:unit": "node --test test/fstar_lsp_mcp.test.js",
+    "test:integration": "node --test test/fstar_lsp_mcp.integration.test.js"
   },
   "keywords": [],
   "author": "",

@@ -3,9 +3,10 @@
 ## Build, test, and lint commands
 
 - This repo targets **Node.js 18+**.
-- Run the full test suite with `npm test` (`node --test test/fstar_lsp_mcp.test.js`).
-- Run a single test by name with `node --test --test-name-pattern "<exact test name>" test/fstar_lsp_mcp.test.js`.
-- Some tests are integration-style and require `fstar.exe`; they auto-skip when it is unavailable. Use `FSTAR_EXE=/path/to/fstar.exe` to override the binary path.
+- Run the full test suite with `npm test` (`node --test test/fstar_lsp_mcp.test.js test/fstar_lsp_mcp.integration.test.js`).
+- Run the unit suite with `npm run test:unit` and the integration suite with `npm run test:integration`.
+- Run a single test by name with `node --test --test-name-pattern "<exact test name>" test/fstar_lsp_mcp.test.js test/fstar_lsp_mcp.integration.test.js`.
+- The integration tests require `fstar.exe`; they auto-skip when it is unavailable. Use `FSTAR_EXE=/path/to/fstar.exe` to override the binary path.
 - There are currently **no build or lint scripts** in `package.json`.
 
 ## High-level architecture
