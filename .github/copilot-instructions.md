@@ -13,9 +13,9 @@
 - `main.js` is the MCP stdio entrypoint. It creates `FstarToolService`, builds the tool registry from `tools.js`, and serializes all tool results/errors back through the MCP SDK.
 - `tools.js` is declarative. Keep tool names, schemas, and argument-to-method wiring there; implement behavior in the service/client layers instead of in the registry.
 - `lib/tool-service.js` is the high-level API boundary for MCP tools. It shapes public responses, resolves definitions, orchestrates scoped verification, and routes whole-file verification through `make verify <file>.fst`.
-- `lib/fstar-ide-process.js` is the thin raw `fstar.exe --ide` wrapper. It owns process lifecycle, stdout/stderr parsing, request correlation, and timeouts, but not document state.
-- `lib/fstar-document.js` is the per-file stateful model. It owns disk sync, dependency-aware invalidation, `vfs-add` decisions, scoped verification state, and document-centric lookup helpers.
-- `lib/fstar-ide-client.js` is now a thin facade over one `FstarIdeProcess` plus a `Map<uri, FstarDocument>`.
+- `lib/fstar-ide-process.js` is the thin raw `fstar.exe --ide` wrapper. Each instance is file-bound and owns only subprocess lifecycle, stdout/stderr parsing, request correlation, and timeouts.
+- `lib/fstar-document.js` is the per-file stateful model. Each document owns its file-bound `FstarIdeProcess`, plus disk sync, dependency-aware invalidation, `vfs-add` decisions, scoped verification state, and document-centric lookup helpers.
+- `lib/fstar-ide-client.js` is now a thin facade over a 5-entry LRU cache of `FstarDocument` instances.
 - Scoped verification is still intentionally two-phase: lax-check up to the requested start position, then strict-check through the target range. The frame derivation and push/pop stack transitions now live in `FstarDocument`.
 - Supporting modules are split by concern: `lib/fstar-document-parser.js` handles F* text parsing/fallback ranges, `lib/core-utils.js` handles shared path/range/diagnostic shaping, `lib/fstar-dependency-scan.js` handles dependency snapshots, and `lib/fstar-config.js` centralizes env parsing.
 
