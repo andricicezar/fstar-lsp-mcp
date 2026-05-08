@@ -736,6 +736,61 @@ test("verifyToPosition rebuilds verification state from scratch after edited fil
   }
 });
 
+test("verifyToPosition retries through ide-process recovery after IDE exit", async () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "fstar-lsp-recover-"));
+  const modulePath = path.join(tempRoot, "Module.fst");
+  try {
+    fs.writeFileSync(modulePath, "module M\nlet a = 0\nlet b = 1\n", "utf8");
+    const calls = [];
+    let restarted = 0;
+    let failFirstPush = true;
+    const ide = {
+      ensureStarted: async () => {},
+      request: async (query, args) => {
+        calls.push([query, args]);
+        if (query === "vfs-add") return { status: "success", response: [] };
+        if (query === "segment") {
+          return {
+            status: "success",
+            response: {
+              decls: [
+                { def_range: { beg: [1, 0], end: [1, 8] } },
+                { def_range: { beg: [2, 0], end: [2, 9] } },
+                { def_range: { beg: [3, 0], end: [3, 9] } }
+              ]
+            }
+          };
+        }
+        if (query === "push" && failFirstPush) {
+          failFirstPush = false;
+          throw new Error("fstar.exe --ide exited (code=1, signal=null)");
+        }
+        return { status: "success", response: [] };
+      },
+      runWithRestart: async (run, options = {}) => {
+        try {
+          return await run();
+        } catch (error) {
+          if (!String(error?.message || "").includes("fstar.exe --ide exited")) throw error;
+          restarted += 1;
+          await options?.onRestart?.(error);
+          return run();
+        }
+      }
+    };
+    const doc = createDocumentWithFakeIde(modulePath, tempRoot, ide, 0);
+
+    const out = await doc.verifyToPosition({ line: 2, character: 1 }, { lax: false, timeoutMs: 1 });
+
+    assert.equal(restarted, 1);
+    assert.equal(out.timedOut, false);
+    assert.deepEqual(out.statusKinds, ["ok"]);
+    assert.equal(calls.filter(([query]) => query === "vfs-add").length, 2);
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
+
 test(
   "callTool routes file, definition, outline, symbol_info and fstar_verify_range tools",
   async () => {

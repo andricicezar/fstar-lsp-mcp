@@ -317,3 +317,60 @@ test(
     }
   }
 );
+
+test(
+  "fstar_verify_definition reloads when imported dependency changes on disk",
+  { skip: !HAS_FSTAR_EXE, timeout: 240000 },
+  async () => {
+    const moduleAPath = path.resolve("A.fst");
+    const moduleBPath = path.resolve("B.fst");
+    const originalAExists = fs.existsSync(moduleAPath);
+    const originalBExists = fs.existsSync(moduleBPath);
+    const originalAContents = originalAExists ? fs.readFileSync(moduleAPath, "utf8") : null;
+    const originalBContents = originalBExists ? fs.readFileSync(moduleBPath, "utf8") : null;
+    const failingA = "module A\n\nlet f (x:unit{False}) = ()\n";
+    const fixedA = "module A\n\nlet f () = ()\n";
+    const moduleB = "module B\n\nlet g = A.f ()\n";
+    const server = new FstarMcpServer();
+
+    try {
+      fs.writeFileSync(moduleAPath, failingA, "utf8");
+      fs.writeFileSync(moduleBPath, moduleB, "utf8");
+
+      const failingOut = await server.callTool("fstar_verify_definition", {
+        file_path: moduleBPath,
+        definition_name: "g",
+        timeout_seconds: 90
+      });
+      assert.equal(failingOut.timedOut, false);
+      assert.equal(failingOut.firstLine, "let g = A.f ()");
+      assert.ok(failingOut.errors > 0 || failingOut.status.includes("failed"));
+
+      fs.writeFileSync(moduleAPath, fixedA, "utf8");
+
+      const fixedOut = await server.callTool("fstar_verify_definition", {
+        file_path: moduleBPath,
+        definition_name: "g",
+        timeout_seconds: 90
+      });
+      assert.equal(fixedOut.timedOut, false);
+      assert.equal(fixedOut.firstLine, "let g = A.f ()");
+      assert.equal(fixedOut.errors, 0);
+      assert.equal(fixedOut.warnings, 0);
+      assert.ok(fixedOut.status.includes("ok"));
+      assert.ok(!fixedOut.status.includes("failed"));
+    } finally {
+      await stopLspClient(server.toolService.ide);
+      if (originalAExists) {
+        fs.writeFileSync(moduleAPath, originalAContents, "utf8");
+      } else {
+        fs.rmSync(moduleAPath, { force: true });
+      }
+      if (originalBExists) {
+        fs.writeFileSync(moduleBPath, originalBContents, "utf8");
+      } else {
+        fs.rmSync(moduleBPath, { force: true });
+      }
+    }
+  }
+);

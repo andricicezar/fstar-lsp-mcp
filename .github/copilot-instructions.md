@@ -19,6 +19,8 @@
 - `lib/fstar-ide-client.js` is now a thin facade over a 5-entry LRU cache of `FstarDocument` instances, keyed by absolute file path rather than URIs.
 - Scoped verification is still intentionally two-phase: lax-check up to the requested start position, then strict-check through the target range. The frame derivation and push/pop stack transitions now live in `FstarDocument`.
 - When file text changes on disk, `FstarDocument` keeps the document marked IDE-dirty until the next verification sync and rebuilds verification state from scratch before continuing.
+- When an imported dependency changes on disk, `FstarDocument` restarts the file-bound IDE process immediately and clears cached verification state before the next verification continues.
+- If a file-bound `fstar.exe --ide` process exits during an operation, `FstarIdeProcess` performs the one-shot retry/restart wrapper and `FstarDocument` resets its per-file runtime state through the restart callback.
 - Supporting modules are split by concern: `lib/fstar-document-parser.js` handles F* text parsing/fallback ranges, `lib/core-utils.js` handles shared path/range/diagnostic shaping, `lib/fstar-dependency-scan.js` handles dependency snapshots, and `lib/fstar-config.js` centralizes env parsing.
 
 ## Key conventions
