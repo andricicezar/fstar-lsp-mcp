@@ -64,7 +64,7 @@ const TOOL_SPECS = [
   },
   {
     name: "fstar_verify_range",
-    description: "Verify a line range: lax to start_line, then verify through end_line.",
+    description: "Verify a line range: lax to start_line, then verify through the end of the file.",
     inputSchema: {
       type: "object",
       properties: {
@@ -80,11 +80,11 @@ const TOOL_SPECS = [
         end_line: {
           type: "integer",
           minimum: 1,
-          description: "1-based end line for strict verification."
+          description: "Optional 1-based end line for strict verification; defaults to end of file."
         },
         timeout_seconds: { type: "number", minimum: 1, description: "Optional timeout per phase." }
       },
-      required: ["file_path", "start_line", "end_line"]
+      required: ["file_path", "start_line"]
     },
     execute: (lsp, args) =>
       lsp.verifyRange(args.file_path, args.start_line, args.end_line, timeoutSecondsToMs(args.timeout_seconds, 30))

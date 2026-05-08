@@ -45,12 +45,13 @@ async function stopLspClient(client) {
 async function runVerifyRangeToolOnFixture(startLine, endLine, timeoutSeconds = 90) {
   const server = new FstarMcpServer();
   try {
-    return await server.callTool("fstar_verify_range", {
+    const args = {
       file_path: VERIFY_RANGE_FIXTURE_PATH,
       start_line: startLine,
-      end_line: endLine,
       timeout_seconds: timeoutSeconds
-    });
+    };
+    if (endLine != null) args.end_line = endLine;
+    return await server.callTool("fstar_verify_range", args);
   } finally {
     await stopLspClient(server.toolService.ide);
   }
@@ -597,6 +598,33 @@ test("verifyRange validates line bounds", async () => {
   );
 });
 
+test("verifyRange defaults end_line to end of file when omitted", async () => {
+  const client = Object.create(FstarToolService.prototype);
+  const state = { diagnostics: [], statusKinds: [], statusFragments: [] };
+  const calls = [];
+  client.ensureInitialized = async () => {};
+  client.syncScopedVerificationDocument = async () => ({
+    absPath: "/tmp/Module.fst",
+    uri: "file:///tmp/Module.fst",
+    text: "line1\nline2\nline3",
+    state
+  });
+  client.verifyToPosition = async (_uri, _state, position, lax) => {
+    calls.push({ position, lax });
+    return "ok";
+  };
+
+  const out = await client.verifyRange("/tmp/Module.fst", 2, undefined, 5000);
+
+  assert.deepEqual(calls, [
+    { position: { line: 1, character: 0 }, lax: true },
+    { position: { line: 2, character: 5 }, lax: false }
+  ]);
+  assert.equal(out.firstLine, "line2");
+  assert.equal(out.startLine, 2);
+  assert.equal(out.endLine, 3);
+});
+
 test("verifyToPosition interleaves lax then strict by retracting lax frames", async () => {
   const client = Object.create(FstarIdeClient.prototype);
   const uri = "file:///tmp/Module.fst";
@@ -861,7 +889,8 @@ test(
         return { ok: "outline" };
       },
       async verifyRange(filePath, startLine, endLine, timeoutMs) {
-        seen.range = [filePath, startLine, endLine, timeoutMs];
+        seen.rangeCalls = seen.rangeCalls || [];
+        seen.rangeCalls.push([filePath, startLine, endLine, timeoutMs]);
         return { ok: "range" };
       },
       async diagnostics() {
@@ -894,6 +923,11 @@ test(
       end_line: 9,
       timeout_seconds: 789
     });
+    const rangeToEofOut = await server.callTool("fstar_verify_range", {
+      file_path: "E.fst",
+      start_line: 5,
+      timeout_seconds: 654
+    });
     const symbolInfoOut = await server.callTool("fstar_get_symbol_info", {
       file_path: "D.fst",
       definition_name: "let foo",
@@ -905,12 +939,16 @@ test(
     assert.deepEqual(seen.file, ["A.fst", 123000]);
     assert.deepEqual(seen.definition, ["B.fst", "let foo", 456000]);
     assert.deepEqual(seen.outline, ["Outline.fst", 321000]);
-    assert.deepEqual(seen.range, ["C.fst", 2, 9, 789000]);
+    assert.deepEqual(seen.rangeCalls, [
+      ["C.fst", 2, 9, 789000],
+      ["E.fst", 5, undefined, 654000]
+    ]);
     assert.deepEqual(seen.symbolInfo, ["D.fst", "let foo", "bar", 10, 987000]);
     assert.deepEqual(fileOut, { ok: "file" });
     assert.deepEqual(defOut, { ok: "definition" });
     assert.deepEqual(outlineOut, { ok: "outline" });
     assert.deepEqual(rangeOut, { ok: "range" });
+    assert.deepEqual(rangeToEofOut, { ok: "range" });
     assert.deepEqual(symbolInfoOut, { ok: "symbol_info" });
   }
 );
