@@ -893,9 +893,6 @@ test(
         seen.rangeCalls.push([filePath, startLine, endLine, timeoutMs]);
         return { ok: "range" };
       },
-      async diagnostics() {
-        return {};
-      },
       async getSymbolInfo(filePath, definitionName, symbolName, definitionStartLine, timeoutMs) {
         seen.symbolInfo = [filePath, definitionName, symbolName, definitionStartLine, timeoutMs];
         return { ok: "symbol_info" };

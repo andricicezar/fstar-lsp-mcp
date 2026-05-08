@@ -90,21 +90,6 @@ const TOOL_SPECS = [
       lsp.verifyRange(args.file_path, args.start_line, args.end_line, timeoutSecondsToMs(args.timeout_seconds, 30))
   },
   {
-    name: "fstar_diagnostics",
-    description: "Get current diagnostics cached by the F* LSP for a file.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        file_path: {
-          type: "string",
-          description: "Path to an F* file (prefer relative to workspace root; absolute paths are supported)."
-        }
-      },
-      required: ["file_path"]
-    },
-    execute: (lsp, args) => lsp.diagnostics(args.file_path)
-  },
-  {
     name: "fstar_get_symbol_info",
     description:
       "Find a symbol inside a definition, return hover info, and include the symbol declaration location.",
