@@ -687,7 +687,7 @@ test("verifyToPosition interleaves lax then strict by retracting lax frames", as
   }
 });
 
-test("verifyToPosition retracts from invalidated position and re-pushes suffix", async () => {
+test("verifyToPosition rebuilds verification state from scratch after edited file reload", async () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "fstar-lsp-invalidate-"));
   const modulePath = path.join(tempRoot, "Module.fst");
   try {
@@ -728,8 +728,8 @@ test("verifyToPosition retracts from invalidated position and re-pushes suffix",
     const pushCount = reloadCalls.filter(([query]) => query === "push").length;
     const repeatedTransitionCount = calls.filter(([query]) => query === "push" || query === "pop").length;
 
-    assert.equal(popCount, 2);
-    assert.equal(pushCount, 2);
+    assert.equal(popCount, 0);
+    assert.equal(pushCount, 3);
     assert.equal(repeatedTransitionCount, 0);
   } finally {
     fs.rmSync(tempRoot, { recursive: true, force: true });

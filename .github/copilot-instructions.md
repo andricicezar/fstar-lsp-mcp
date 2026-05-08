@@ -18,6 +18,7 @@
 - `lib/fstar-document.js` is the per-file stateful model. Each document owns its file-bound `FstarIdeProcess`, plus disk sync, dependency-aware invalidation, `vfs-add` decisions, scoped verification state, and document-centric lookup helpers.
 - `lib/fstar-ide-client.js` is now a thin facade over a 5-entry LRU cache of `FstarDocument` instances, keyed by absolute file path rather than URIs.
 - Scoped verification is still intentionally two-phase: lax-check up to the requested start position, then strict-check through the target range. The frame derivation and push/pop stack transitions now live in `FstarDocument`.
+- When file text changes on disk, `FstarDocument` keeps the document marked IDE-dirty until the next verification sync and rebuilds verification state from scratch before continuing.
 - Supporting modules are split by concern: `lib/fstar-document-parser.js` handles F* text parsing/fallback ranges, `lib/core-utils.js` handles shared path/range/diagnostic shaping, `lib/fstar-dependency-scan.js` handles dependency snapshots, and `lib/fstar-config.js` centralizes env parsing.
 
 ## Key conventions
@@ -26,6 +27,7 @@
 - Public tool outputs use **1-based** lines/characters even though internal state uses 0-based LSP-style positions.
 - Internal document identity and routing use absolute file paths only; do not reintroduce URI-based cache keys or request plumbing.
 - Verification and lookup flows in `FstarDocument` are dependency-aware: if an imported module's `.fst`/`.fsti` mtime changes, the document is reloaded before reuse.
+- Unit tests live in `test/fstar_lsp_mcp.test.js`, and `fstar.exe`-backed integration tests live in `test/fstar_lsp_mcp.integration.test.js`.
 - `fstar_verify_file` shells out from the workspace root with only the file basename, so the consuming F* workspace is expected to provide `make verify`, `make verify <file>.fst`, and `make mcp`.
 - The outline fallback intentionally preserves Emacs-style behavior, including comment false positives; the tests lock that in, so do not "clean it up" without updating expectations deliberately.
-- Tests in `test/fstar_lsp_mcp.test.js` mix lightweight prototype-based stubs with `fstar.exe`-backed integration checks. When changing API shapes or verification behavior, update both styles together.
+- When changing API shapes or verification behavior, update both the unit and integration suites together.

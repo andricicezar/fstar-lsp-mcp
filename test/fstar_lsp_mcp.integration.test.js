@@ -1,5 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
 
@@ -214,6 +216,104 @@ test(
       assert.ok(rangeOut.errors > 0 || rangeOut.status.includes("failed"));
     } finally {
       await stopLspClient(server.toolService.ide);
+    }
+  }
+);
+
+test(
+  "fstar_verify_definition reloads edited file contents from disk",
+  { skip: !HAS_FSTAR_EXE, timeout: 240000 },
+  async () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "fstar-lsp-sync-"));
+    const modulePath = path.join(tempRoot, "A.fst");
+    const originalExists = fs.existsSync(modulePath);
+    const originalContents = originalExists ? fs.readFileSync(modulePath, "utf8") : null;
+    const failingContents = "module A\n\nlet f = assert False\n";
+    const fixedContents = "module A\n\nlet f = ()\n";
+    const server = new FstarMcpServer();
+
+    try {
+      fs.writeFileSync(modulePath, failingContents, "utf8");
+
+      const failingOut = await server.callTool("fstar_verify_definition", {
+        file_path: modulePath,
+        definition_name: "f",
+        timeout_seconds: 90
+      });
+      assert.equal(failingOut.timedOut, false);
+      assert.match(String(failingOut.firstLine || ""), /let f/);
+      assert.ok(failingOut.errors > 0 || failingOut.status.includes("failed"));
+
+      fs.writeFileSync(modulePath, fixedContents, "utf8");
+
+      const fixedOut = await server.callTool("fstar_verify_definition", {
+        file_path: modulePath,
+        definition_name: "f",
+        timeout_seconds: 90
+      });
+      assert.equal(fixedOut.timedOut, false);
+      assert.match(String(fixedOut.firstLine || ""), /let f/);
+      assert.equal(fixedOut.errors, 0);
+      assert.equal(fixedOut.warnings, 0);
+      assert.ok(fixedOut.status.includes("ok"));
+      assert.ok(!fixedOut.status.includes("failed"));
+    } finally {
+      await stopLspClient(server.toolService.ide);
+      if (originalExists) {
+        fs.writeFileSync(modulePath, originalContents, "utf8");
+      } else {
+        fs.rmSync(modulePath, { force: true });
+      }
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  }
+);
+
+test(
+  "fstar_verify_definition reloads edited scoped definition while earlier failing code remains",
+  { skip: !HAS_FSTAR_EXE, timeout: 240000 },
+  async () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "fstar-lsp-scoped-sync-"));
+    const modulePath = path.join(tempRoot, "A.fst");
+    const originalExists = fs.existsSync(modulePath);
+    const originalContents = originalExists ? fs.readFileSync(modulePath, "utf8") : null;
+    const failingContents = "module A\nlet _ = assert False\nlet f = assert False\n";
+    const fixedContents = "module A\nlet _ = assert False\nlet f = ()\n";
+    const server = new FstarMcpServer();
+
+    try {
+      fs.writeFileSync(modulePath, failingContents, "utf8");
+
+      const failingOut = await server.callTool("fstar_verify_definition", {
+        file_path: modulePath,
+        definition_name: "f",
+        timeout_seconds: 90
+      });
+      assert.equal(failingOut.timedOut, false);
+      assert.equal(failingOut.firstLine, "let f = assert False");
+      assert.ok(failingOut.errors > 0 || failingOut.status.includes("failed"));
+
+      fs.writeFileSync(modulePath, fixedContents, "utf8");
+
+      const fixedOut = await server.callTool("fstar_verify_definition", {
+        file_path: modulePath,
+        definition_name: "f",
+        timeout_seconds: 90
+      });
+      assert.equal(fixedOut.timedOut, false);
+      assert.equal(fixedOut.firstLine, "let f = ()");
+      assert.equal(fixedOut.errors, 0);
+      assert.equal(fixedOut.warnings, 0);
+      assert.ok(fixedOut.status.includes("ok"));
+      assert.ok(!fixedOut.status.includes("failed"));
+    } finally {
+      await stopLspClient(server.toolService.ide);
+      if (originalExists) {
+        fs.writeFileSync(modulePath, originalContents, "utf8");
+      } else {
+        fs.rmSync(modulePath, { force: true });
+      }
+      fs.rmSync(tempRoot, { recursive: true, force: true });
     }
   }
 );
