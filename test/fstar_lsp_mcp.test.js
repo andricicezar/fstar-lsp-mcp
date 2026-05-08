@@ -519,15 +519,17 @@ test("getSymbolInfo finds symbol in named definition and returns hover plus decl
     text: "module Module\nlet foo x =\n  let y = x + 1\n  y\nlet bar = foo 1\n"
   });
   const seen = [];
-  client.request = async (method, params) => {
-    seen.push({ method, params });
-    if (method === "textDocument/documentSymbol") {
-      return [
+  client.outlineFileRaw = async (filePath, timeoutMs) => {
+    seen.push({ filePath, timeoutMs });
+    return {
+      file: "/tmp/Module.fst",
+      source: "documentSymbol",
+      text: "module Module\nlet foo x =\n  let y = x + 1\n  y\nlet bar = foo 1\n",
+      outline: [
         { name: "foo", kind: 12, range: range(1, 0, 3, 3) },
         { name: "bar", kind: 12, range: range(4, 0, 4, 15) }
-      ];
-    }
-    throw new Error(`unexpected method: ${method}`);
+      ]
+    };
   };
   client.documentation = async () => ({
     line: 3,
@@ -549,8 +551,8 @@ test("getSymbolInfo finds symbol in named definition and returns hover plus decl
   assert.deepEqual(out.hover, { contents: { kind: "plaintext", value: "y: int" } });
   assert.deepEqual(out.symbolDefinition, { file: "/tmp/Lib.fst", line: 21 });
   assert.deepEqual(
-    seen.map((entry) => entry.method),
-    ["textDocument/documentSymbol"]
+    seen,
+    [{ filePath: "/tmp/Module.fst", timeoutMs: 5000 }]
   );
 });
 
@@ -560,11 +562,8 @@ test("getSymbolInfo falls back to text definitions and honors definition_start_l
     absPath: "/tmp/Module.fst",
     text: "module Module\nlet alpha = foo\nlet beta = foo\n"
   });
-  client.request = async (method) => {
-    if (method === "textDocument/documentSymbol") {
-      throw new Error("documentSymbol unavailable");
-    }
-    throw new Error(`unexpected method: ${method}`);
+  client.outlineFileRaw = async () => {
+    throw new Error("documentSymbol unavailable");
   };
   client.documentation = async () => ({
     line: 3,
@@ -592,11 +591,13 @@ test("getSymbolInfo probes inside qualified symbol to retrieve hover", async () 
     text: "module Module\nlet y = assert (Set.equal (Set.singleton 0) (Set.singleton 0))\n"
   });
   const hoverColumns = [];
-  client.request = async (method, params) => {
-    if (method === "textDocument/documentSymbol") {
-      return [{ name: "y", kind: 12, range: range(1, 0, 1, 62) }];
-    }
-    throw new Error(`unexpected method: ${method}`);
+  client.outlineFileRaw = async () => {
+    return {
+      file: "/tmp/Module.fst",
+      source: "documentSymbol",
+      text: "module Module\nlet y = assert (Set.equal (Set.singleton 0) (Set.singleton 0))\n",
+      outline: [{ name: "y", kind: 12, range: range(1, 0, 1, 62) }]
+    };
   };
   client.documentation = async (_filePath, _symbolName, _timeoutMs, options) => {
     hoverColumns.push((options?.position?.character ?? 0) + 1);
@@ -652,9 +653,8 @@ test("verifyRange laxes to start line and verifies through end line", async () =
   });
   client.verifyToPosition = async (_filePath, position, lax) => {
     calls.push({ position, lax });
-    return "ok";
+    return lax ? "ok" : { timedOut: false, ...verificationSummary };
   };
-  client.summarizeVerificationRange = () => verificationSummary;
 
   const out = await client.verifyRange("/tmp/Module.fst", 3, 5, 5000);
 
@@ -704,9 +704,8 @@ test("verifyRange defaults end_line to end of file when omitted", async () => {
   });
   client.verifyToPosition = async (_filePath, position, lax) => {
     calls.push({ position, lax });
-    return "ok";
+    return lax ? "ok" : { timedOut: false, diagnostics: [], statusKinds: [] };
   };
-  client.summarizeVerificationRange = () => ({ diagnostics: [], statusKinds: [] });
 
   const out = await client.verifyRange("/tmp/Module.fst", 2, undefined, 5000);
 
