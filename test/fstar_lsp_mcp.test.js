@@ -7,6 +7,7 @@ const { spawnSync } = require("child_process");
 
 const { FstarToolService, FstarMcpServer } = require("../main.js");
 const { FstarIdeClient } = require("../lib/fstar-ide-client.js");
+const { FstarDocument } = require("../lib/fstar-document.js");
 const { createFstarToolRegistry } = require("../tools.js");
 
 function range(startLine, startCharacter, endLine, endCharacter) {
@@ -28,18 +29,9 @@ const VERIFY_RANGE_FIXTURE_PATH = path.resolve(__dirname, "TestVerifyRange.fst")
 const HAS_FSTAR_EXE = !spawnSync("fstar.exe", ["--version"], { stdio: "ignore" }).error;
 
 async function stopLspClient(client) {
-  const proc = client?.proc;
-  if (!proc || proc.exitCode !== null || proc.signalCode !== null) return;
-  await new Promise((resolve) => {
-    const forceKillTimer = setTimeout(() => {
-      if (proc.exitCode === null && proc.signalCode === null) proc.kill("SIGKILL");
-    }, 2000);
-    proc.once("exit", () => {
-      clearTimeout(forceKillTimer);
-      resolve();
-    });
-    proc.kill("SIGTERM");
-  });
+  if (typeof client?.close === "function") {
+    await client.close();
+  }
 }
 
 async function runVerifyRangeToolOnFixture(startLine, endLine, timeoutSeconds = 90) {
@@ -111,7 +103,7 @@ test("verifyFile runs make verify from workspace root", async () => {
   assert.deepEqual(calls, [["Module.fst", 1234]]);
 });
 
-test("syncDocument compareWithCache reloads when dependency changes", async () => {
+test("verifyToPosition reloads when dependency changes", async () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "fstar-lsp-cache-"));
   const modulePath = path.join(tempRoot, "A.fst");
   const dependencyPath = path.join(tempRoot, "B.fst");
@@ -119,26 +111,39 @@ test("syncDocument compareWithCache reloads when dependency changes", async () =
     fs.writeFileSync(modulePath, "module A\nopen B\nlet x = 0\n", "utf8");
     fs.writeFileSync(dependencyPath, "module B\nlet y = 0\n", "utf8");
 
-    const client = Object.create(FstarIdeClient.prototype);
-    client.workspaceRoot = tempRoot;
-    client.docs = new Map();
-    client.fileTextCache = new Map();
-    client.fileDependencyCache = new Map();
+    const doc = FstarDocument.fromFilePath(modulePath, tempRoot, 0);
+    const ideCalls = [];
+    const ide = {
+      ensureStartedFor: async () => {},
+      request: async (query, args) => {
+        ideCalls.push([query, args]);
+        if (query === "vfs-add") return { status: "success", response: [] };
+        if (query === "segment") {
+          return {
+            status: "success",
+            response: {
+              decls: [
+                { def_range: { beg: [1, 0], end: [1, 8] } },
+                { def_range: { beg: [2, 0], end: [2, 9] } }
+              ]
+            }
+          };
+        }
+        if (query === "push" || query === "pop") return { status: "success", response: [] };
+        throw new Error(`unexpected query: ${query}`);
+      }
+    };
 
-    const first = client.syncDocument(modulePath, { compareWithCache: true });
-    assert.equal(first.cache.lspUpdated, true);
+    await doc.verifyToPosition(ide, { line: 2, character: 0 }, { lax: false, timeoutMs: 5000 });
+    assert.equal(ideCalls.filter(([query]) => query === "vfs-add").length, 1);
 
-    const second = client.syncDocument(modulePath, { compareWithCache: true });
-    assert.equal(second.cache.textChanged, false);
-    assert.equal(second.cache.dependenciesChanged, false);
-    assert.equal(second.cache.lspUpdated, false);
+    await doc.verifyToPosition(ide, { line: 2, character: 0 }, { lax: false, timeoutMs: 5000 });
+    assert.equal(ideCalls.filter(([query]) => query === "vfs-add").length, 1);
 
     fs.writeFileSync(dependencyPath, "module B\nlet y = 1\n", "utf8");
 
-    const third = client.syncDocument(modulePath, { compareWithCache: true });
-    assert.equal(third.cache.textChanged, false);
-    assert.equal(third.cache.dependenciesChanged, true);
-    assert.equal(third.cache.lspUpdated, true);
+    await doc.verifyToPosition(ide, { line: 2, character: 0 }, { lax: false, timeoutMs: 5000 });
+    assert.equal(ideCalls.filter(([query]) => query === "vfs-add").length, 2);
   } finally {
     fs.rmSync(tempRoot, { recursive: true, force: true });
   }
@@ -155,7 +160,7 @@ test("verifyDefinition delegates to verifyRange scoped to resolved definition", 
   const seen = {};
 
   client.ensureInitialized = async () => {};
-  client.syncScopedVerificationDocument = async () => ({
+  client.readDocumentText = () => ({
     absPath: "/tmp/Module.fst",
     uri: "file:///tmp/Module.fst",
     text: "module M\nlet compat_oval_ref = 0\n"
@@ -213,7 +218,7 @@ test("verifyDefinition omits laxPrefixTimedOut from output shape", async () => {
     range: range(4, 0, 9, 0)
   };
   client.ensureInitialized = async () => {};
-  client.syncScopedVerificationDocument = async () => ({
+  client.readDocumentText = () => ({
     absPath: "/tmp/Module.fst",
     uri: "file:///tmp/Module.fst",
     text: "module M\nlet x = 0\n"
@@ -246,7 +251,7 @@ test("verifyDefinition marks timedOut when strict phase times out", async () => 
     range: range(4, 0, 9, 0)
   };
   client.ensureInitialized = async () => {};
-  client.syncScopedVerificationDocument = async () => ({
+  client.readDocumentText = () => ({
     absPath: "/tmp/Module.fst",
     uri: "file:///tmp/Module.fst",
     text: "module M\nlet x = 0\n"
@@ -275,12 +280,8 @@ test("outlineFile returns symbols from documentSymbol endpoint", async () => {
   client.outlineFileRaw = async () => ({
     file: "/tmp/Module.fst",
     source: "documentSymbol",
+    text: "module Module\nlet a = 1\n",
     outline: [{ name: "Module", range: range(0, 0, 1, 0), children: [{ name: "let a", range: range(1, 0, 1, 9) }] }]
-  });
-  client.syncDocument = () => ({
-    absPath: "/tmp/Module.fst",
-    uri: "file:///tmp/Module.fst",
-    text: "module Module\nlet a = 1\n"
   });
 
   const out = await client.outlineFile("/tmp/Module.fst", 5000);
@@ -293,16 +294,12 @@ test("outlineFile falls back to Emacs-style outline regex", async () => {
   client.outlineFileRaw = async () => ({
     file: "/tmp/Module.fst",
     source: "emacsOutlineRegex",
+    text: "module Module\n\nprivate let rec a = assert True\ntype t = int\n",
     outline: [
       { name: "module Module", range: range(0, 0, 0, 13) },
       { name: "private let rec a = assert True", range: range(2, 0, 2, 31) },
       { name: "type t = int", range: range(3, 0, 3, 12) }
     ]
-  });
-  client.syncDocument = () => ({
-    absPath: "/tmp/Module.fst",
-    uri: "file:///tmp/Module.fst",
-    text: "module Module\n\nprivate let rec a = assert True\ntype t = int\n"
   });
 
   const out = await client.outlineFile("/tmp/Module.fst", 5000);
@@ -317,15 +314,11 @@ test("outlineFile fallback does not parse comments out (Emacs parity)", async ()
   client.outlineFileRaw = async () => ({
     file: "/tmp/Module.fst",
     source: "emacsOutlineRegex",
+    text: "(*\nlet commented = 0\n*)\nlet real = 1\n",
     outline: [
       { name: "let commented = 0", range: range(1, 0, 1, 17) },
       { name: "let real = 1", range: range(3, 0, 3, 12) }
     ]
-  });
-  client.syncDocument = () => ({
-    absPath: "/tmp/Module.fst",
-    uri: "file:///tmp/Module.fst",
-    text: "(*\nlet commented = 0\n*)\nlet real = 1\n"
   });
 
   const out = await client.outlineFile("/tmp/Module.fst", 5000);
@@ -334,75 +327,118 @@ test("outlineFile fallback does not parse comments out (Emacs parity)", async ()
 });
 
 test("documentation returns symbol type using hover", async () => {
-  const client = Object.create(FstarIdeClient.prototype);
-  client.ensureInitialized = async () => {};
-  client.syncDocument = () => ({
-    absPath: "/tmp/Module.fst",
-    uri: "file:///tmp/Module.fst",
-    text: "module Module\nlet y = foo 0\n"
-  });
-  client.request = async (method) => {
-    assert.equal(method, "textDocument/hover");
-    return {
-      contents: {
-        kind: "markdown",
-        value: "```fstar\nfoo:\nint -> Tot int\n```"
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "fstar-lsp-doc-"));
+  const modulePath = path.join(tempRoot, "Module.fst");
+  try {
+    fs.writeFileSync(modulePath, "module Module\nlet y = foo 0\n", "utf8");
+    const doc = FstarDocument.fromFilePath(modulePath, tempRoot, 0);
+    const ide = {
+      ensureStartedFor: async () => {},
+      request: async (query, args) => {
+        if (query === "vfs-add") return { status: "success", response: [] };
+        if (query === "segment") {
+          return {
+            status: "success",
+            response: {
+              decls: [
+                { def_range: { beg: [1, 0], end: [1, 13] } },
+                { def_range: { beg: [2, 0], end: [2, 13] } }
+              ]
+            }
+          };
+        }
+        if (query === "push" || query === "pop") {
+          return { status: "success", response: [] };
+        }
+        if (query === "lookup") {
+          assert.deepEqual(args["requested-info"], ["type", "documentation"]);
+          return {
+            status: "success",
+            response: {
+              type: "foo:\nint -> Tot int"
+            }
+          };
+        }
+        throw new Error(`unexpected query: ${query}`);
       }
     };
-  };
 
-  const out = await client.documentation("/tmp/Module.fst", "foo", 5000);
+    const out = await doc.documentation(ide, "foo", 5000);
 
-  assert.deepEqual(out, {
-    file: "/tmp/Module.fst",
-    symbol: "foo",
-    line: 2,
-    character: 9,
-    type: "int -> Tot int"
-  });
+    assert.deepEqual(out, {
+      file: modulePath,
+      symbol: "foo",
+      line: 2,
+      character: 9,
+      type: "int -> Tot int"
+    });
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
 });
 
 test("print returns symbol definition body from definition location", async () => {
-  const client = Object.create(FstarIdeClient.prototype);
-  client.ensureInitialized = async () => {};
-  client.syncDocument = (filePath) => {
-    if (filePath === "/tmp/Module.fst") {
-      return {
-        absPath: "/tmp/Module.fst",
-        uri: "file:///tmp/Module.fst",
-        text: "module Module\nlet y = foo 0\n"
-      };
-    }
-    if (filePath === "/tmp/Defs.fst") {
-      return {
-        absPath: "/tmp/Defs.fst",
-        uri: "file:///tmp/Defs.fst",
-        text: "module Defs\nlet foo x =\n  x + 1\nlet bar = 0\n"
-      };
-    }
-    throw new Error(`unexpected file path: ${filePath}`);
-  };
-  client.request = async (method) => {
-    assert.equal(method, "textDocument/definition");
-    return [{ targetUri: "file:///tmp/Defs.fst", targetSelectionRange: range(1, 0, 1, 3) }];
-  };
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "fstar-lsp-print-"));
+  const modulePath = path.join(tempRoot, "Module.fst");
+  const defsPath = path.join(tempRoot, "Defs.fst");
+  try {
+    fs.writeFileSync(modulePath, "module Module\nlet y = foo 0\n", "utf8");
+    fs.writeFileSync(defsPath, "module Defs\nlet foo x =\n  x + 1\nlet bar = 0\n", "utf8");
+    const doc = FstarDocument.fromFilePath(modulePath, tempRoot, 0);
+    const ide = {
+      ensureStartedFor: async () => {},
+      request: async (query, args) => {
+        if (query === "vfs-add") return { status: "success", response: [] };
+        if (query === "segment") {
+          return {
+            status: "success",
+            response: {
+              decls: [
+                { def_range: { beg: [1, 0], end: [1, 13] } },
+                { def_range: { beg: [2, 0], end: [2, 13] } }
+              ]
+            }
+          };
+        }
+        if (query === "push" || query === "pop") {
+          return { status: "success", response: [] };
+        }
+        if (query === "lookup") {
+          assert.deepEqual(args["requested-info"], ["defined-at"]);
+          return {
+            status: "success",
+            response: {
+              "defined-at": {
+                fname: defsPath,
+                beg: [2, 0],
+                end: [2, 3]
+              }
+            }
+          };
+        }
+        throw new Error(`unexpected query: ${query}`);
+      }
+    };
 
-  const out = await client.print("/tmp/Module.fst", "foo", 5000);
+    const out = await doc.print(ide, "foo", 5000);
 
-  assert.deepEqual(out, {
-    file: "/tmp/Module.fst",
-    symbol: "foo",
-    definitionFile: "/tmp/Defs.fst",
-    startLine: 2,
-    endLine: 3,
-    body: "let foo x =\n  x + 1"
-  });
+    assert.deepEqual(out, {
+      file: modulePath,
+      symbol: "foo",
+      definitionFile: defsPath,
+      startLine: 2,
+      endLine: 3,
+      body: "let foo x =\n  x + 1"
+    });
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
 });
 
 test("getSymbolInfo finds symbol in named definition and returns hover plus declaration location", async () => {
   const client = Object.create(FstarToolService.prototype);
   client.ensureInitialized = async () => {};
-  client.syncScopedVerificationDocument = async () => ({
+  client.readDocumentText = () => ({
     absPath: "/tmp/Module.fst",
     uri: "file:///tmp/Module.fst",
     text: "module Module\nlet foo x =\n  let y = x + 1\n  y\nlet bar = foo 1\n"
@@ -446,7 +482,7 @@ test("getSymbolInfo finds symbol in named definition and returns hover plus decl
 test("getSymbolInfo falls back to text definitions and honors definition_start_line", async () => {
   const client = Object.create(FstarToolService.prototype);
   client.ensureInitialized = async () => {};
-  client.syncScopedVerificationDocument = async () => ({
+  client.readDocumentText = () => ({
     absPath: "/tmp/Module.fst",
     uri: "file:///tmp/Module.fst",
     text: "module Module\nlet alpha = foo\nlet beta = foo\n"
@@ -479,7 +515,7 @@ test("getSymbolInfo falls back to text definitions and honors definition_start_l
 test("getSymbolInfo probes inside qualified symbol to retrieve hover", async () => {
   const client = Object.create(FstarToolService.prototype);
   client.ensureInitialized = async () => {};
-  client.syncScopedVerificationDocument = async () => ({
+  client.readDocumentText = () => ({
     absPath: "/tmp/Module.fst",
     uri: "file:///tmp/Module.fst",
     text: "module Module\nlet y = assert (Set.equal (Set.singleton 0) (Set.singleton 0))\n"
@@ -530,31 +566,26 @@ test(
 
 test("verifyRange laxes to start line and verifies through end line", async () => {
   const client = Object.create(FstarToolService.prototype);
-  const state = {
+  const verificationSummary = {
     diagnostics: [
-      diag(1, 1, 0, "outside-error"),
       diag(1, 3, 2, "inside-error"),
       diag(2, 4, 1, "inside-warning")
     ],
-    statusKinds: ["failed", "ok"],
-    statusFragments: [
-      { kind: "failed", range: range(0, 0, 1, 0) },
-      { kind: "ok", range: range(2, 0, 4, 8) }
-    ]
+    statusKinds: ["ok"]
   };
   const calls = [];
 
   client.ensureInitialized = async () => {};
-  client.syncScopedVerificationDocument = async () => ({
+  client.readDocumentText = () => ({
     absPath: "/tmp/Module.fst",
     uri: "file:///tmp/Module.fst",
-    text: "line1\nline2\nline3\nline4\nline5",
-    state
+    text: "line1\nline2\nline3\nline4\nline5"
   });
-  client.verifyToPosition = async (_uri, _state, position, lax) => {
+  client.verifyToPosition = async (_uri, position, lax) => {
     calls.push({ position, lax });
     return "ok";
   };
+  client.summarizeVerificationRange = () => verificationSummary;
 
   const out = await client.verifyRange("/tmp/Module.fst", 3, 5, 5000);
 
@@ -577,11 +608,10 @@ test("verifyRange laxes to start line and verifies through end line", async () =
 test("verifyRange validates line bounds", async () => {
   const client = Object.create(FstarToolService.prototype);
   client.ensureInitialized = async () => {};
-  client.syncScopedVerificationDocument = async () => ({
+  client.readDocumentText = () => ({
     absPath: "/tmp/Module.fst",
     uri: "file:///tmp/Module.fst",
-    text: "line1\nline2",
-    state: { diagnostics: [], statusKinds: [], statusFragments: [] }
+    text: "line1\nline2"
   });
 
   await assert.rejects(
@@ -600,19 +630,18 @@ test("verifyRange validates line bounds", async () => {
 
 test("verifyRange defaults end_line to end of file when omitted", async () => {
   const client = Object.create(FstarToolService.prototype);
-  const state = { diagnostics: [], statusKinds: [], statusFragments: [] };
   const calls = [];
   client.ensureInitialized = async () => {};
-  client.syncScopedVerificationDocument = async () => ({
+  client.readDocumentText = () => ({
     absPath: "/tmp/Module.fst",
     uri: "file:///tmp/Module.fst",
-    text: "line1\nline2\nline3",
-    state
+    text: "line1\nline2\nline3"
   });
-  client.verifyToPosition = async (_uri, _state, position, lax) => {
+  client.verifyToPosition = async (_uri, position, lax) => {
     calls.push({ position, lax });
     return "ok";
   };
+  client.summarizeVerificationRange = () => ({ diagnostics: [], statusKinds: [] });
 
   const out = await client.verifyRange("/tmp/Module.fst", 2, undefined, 5000);
 
@@ -626,103 +655,95 @@ test("verifyRange defaults end_line to end of file when omitted", async () => {
 });
 
 test("verifyToPosition interleaves lax then strict by retracting lax frames", async () => {
-  const client = Object.create(FstarIdeClient.prototype);
-  const uri = "file:///tmp/Module.fst";
-  const state = {
-    absPath: "/tmp/Module.fst",
-    text: "module M\nlet a = 0\nlet b = 1\n",
-    diagnostics: [],
-    statusKinds: [],
-    statusFragments: [],
-    frames: [],
-    pushedFrames: [],
-    laxBoundaryDepth: null,
-    invalidatedPosition: null
-  };
-  const calls = [];
-  client.ensureInitialized = async () => {};
-  client.getDocStateByUri = () => state;
-  client.ideRequest = async (query, args) => {
-    calls.push([query, args]);
-    if (query === "segment") {
-      return {
-        status: "success",
-        response: {
-          decls: [
-            { def_range: { beg: [1, 0], end: [1, 8] } },
-            { def_range: { beg: [2, 0], end: [2, 9] } },
-            { def_range: { beg: [3, 0], end: [3, 9] } }
-          ]
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "fstar-lsp-verify-"));
+  const modulePath = path.join(tempRoot, "Module.fst");
+  try {
+    fs.writeFileSync(modulePath, "module M\nlet a = 0\nlet b = 1\n", "utf8");
+    const doc = FstarDocument.fromFilePath(modulePath, tempRoot, 0);
+    const calls = [];
+    const ide = {
+      ensureStartedFor: async () => {},
+      request: async (query, args) => {
+        calls.push([query, args]);
+        if (query === "vfs-add") return { status: "success", response: [] };
+        if (query === "segment") {
+          return {
+            status: "success",
+            response: {
+              decls: [
+                { def_range: { beg: [1, 0], end: [1, 8] } },
+                { def_range: { beg: [2, 0], end: [2, 9] } },
+                { def_range: { beg: [3, 0], end: [3, 9] } }
+              ]
+            }
+          };
         }
-      };
-    }
-    return { status: "success", response: [] };
-  };
+        return { status: "success", response: [] };
+      }
+    };
 
-  await client.verifyToPosition(uri, state, { line: 2, character: 0 }, true, 1);
-  await client.verifyToPosition(uri, state, { line: 2, character: 1 }, false, 1);
+    await doc.verifyToPosition(ide, { line: 2, character: 0 }, { lax: true, timeoutMs: 1 });
+    await doc.verifyToPosition(ide, { line: 2, character: 1 }, { lax: false, timeoutMs: 1 });
 
-  const pushKinds = calls
-    .filter(([query]) => query === "push")
-    .map(([, args]) => args.kind);
-  const popCount = calls.filter(([query]) => query === "pop").length;
+    const pushKinds = calls
+      .filter(([query]) => query === "push")
+      .map(([, args]) => args.kind);
+    const popCount = calls.filter(([query]) => query === "pop").length;
 
-  assert.deepEqual(pushKinds, ["lax", "lax", "full"]);
-  assert.equal(popCount, 0);
-  assert.equal(state.pushedFrames.length, 3);
-  assert.deepEqual(
-    state.pushedFrames.map((frame) => frame.mode),
-    ["lax", "lax", "full"]
-  );
+    assert.deepEqual(pushKinds, ["lax", "lax", "full"]);
+    assert.equal(popCount, 0);
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
 });
 
 test("verifyToPosition retracts from invalidated position and re-pushes suffix", async () => {
-  const client = Object.create(FstarIdeClient.prototype);
-  const uri = "file:///tmp/Module.fst";
-  const state = {
-    absPath: "/tmp/Module.fst",
-    text: "module M\nlet a = 0\nlet b = 1\n",
-    diagnostics: [],
-    statusKinds: [],
-    statusFragments: [],
-    frames: [],
-    pushedFrames: [],
-    laxBoundaryDepth: null,
-    invalidatedPosition: null
-  };
-  const calls = [];
-  client.ensureInitialized = async () => {};
-  client.getDocStateByUri = () => state;
-  client.ideRequest = async (query, args) => {
-    calls.push([query, args]);
-    if (query === "segment") {
-      return {
-        status: "success",
-        response: {
-          decls: [
-            { def_range: { beg: [1, 0], end: [1, 8] } },
-            { def_range: { beg: [2, 0], end: [2, 9] } },
-            { def_range: { beg: [3, 0], end: [3, 9] } }
-          ]
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "fstar-lsp-invalidate-"));
+  const modulePath = path.join(tempRoot, "Module.fst");
+  try {
+    fs.writeFileSync(modulePath, "module M\nlet a = 0\nlet b = 1\n", "utf8");
+    const doc = FstarDocument.fromFilePath(modulePath, tempRoot, 0);
+    const calls = [];
+    const ide = {
+      ensureStartedFor: async () => {},
+      request: async (query, args) => {
+        calls.push([query, args]);
+        if (query === "vfs-add") return { status: "success", response: [] };
+        if (query === "segment") {
+          return {
+            status: "success",
+            response: {
+              decls: [
+                { def_range: { beg: [1, 0], end: [1, 8] } },
+                { def_range: { beg: [2, 0], end: [2, 9] } },
+                { def_range: { beg: [3, 0], end: [3, 9] } }
+              ]
+            }
+          };
         }
-      };
-    }
-    return { status: "success", response: [] };
-  };
+        return { status: "success", response: [] };
+      }
+    };
 
-  await client.verifyToPosition(uri, state, { line: 2, character: 1 }, false, 1);
-  calls.length = 0;
-  state.invalidatedPosition = { line: 1, character: 0 };
+    await doc.verifyToPosition(ide, { line: 2, character: 1 }, { lax: false, timeoutMs: 1 });
+    calls.length = 0;
+    fs.writeFileSync(modulePath, "module M\nlet a = 2\nlet b = 1\n", "utf8");
 
-  await client.verifyToPosition(uri, state, { line: 2, character: 1 }, false, 1);
+    await doc.verifyToPosition(ide, { line: 2, character: 1 }, { lax: false, timeoutMs: 1 });
+    const reloadCalls = calls.slice();
+    calls.length = 0;
+    await doc.verifyToPosition(ide, { line: 2, character: 1 }, { lax: false, timeoutMs: 1 });
 
-  const popCount = calls.filter(([query]) => query === "pop").length;
-  const pushCount = calls.filter(([query]) => query === "push").length;
+    const popCount = reloadCalls.filter(([query]) => query === "pop").length;
+    const pushCount = reloadCalls.filter(([query]) => query === "push").length;
+    const repeatedTransitionCount = calls.filter(([query]) => query === "push" || query === "pop").length;
 
-  assert.equal(popCount, 2);
-  assert.equal(pushCount, 2);
-  assert.equal(state.invalidatedPosition, null);
-  assert.equal(state.pushedFrames.length, 3);
+    assert.equal(popCount, 2);
+    assert.equal(pushCount, 2);
+    assert.equal(repeatedTransitionCount, 0);
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
 });
 
 test(
